@@ -1,17 +1,11 @@
 // Paid links and the measurement-source note shown with each product.
 import { forSale } from './products.js';
 import { esc } from './html.js';
-import { demoQuery } from './demo.js';
+import { productUrl, cartUrl, paidLinkAttrs, isAsin } from './affiliate.js';
 
-// Paid links go through the site's /go route, which counts the click and
-// redirects to Amazon with the tag. `from` names where the link was shown.
-export const AMAZON_TAG = 'setupviz-20';
-export function amazonLink(asin, from, demo){
-  return '/go/' + asin + '?from=' + encodeURIComponent(from || 'other') + demoQuery(demo);
-}
-export function cartLink(asins, from, demo){
-  return '/go/cart?a=' + asins.join(',') + '&from=' + encodeURIComponent(from || 'other') + demoQuery(demo);
-}
+// Cached shopping scripts read these two names from the links.js registry.
+export const amazonLink = productUrl;
+export const cartLink = cartUrl;
 export function measurementInfo(item){
   var source = item.dimsSource;
   var safe = typeof source === 'string' && /^https:\/\//.test(source);
@@ -23,7 +17,7 @@ export function measurementInfo(item){
     '</p></details>';
 }
 export function buyLine(item, from, demo){
-  if (!forSale(item)) return '<p class="unavail">Not currently available</p>';
-  if (!item.asin) return '<a class="amz" href="https://www.amazon.com/s?k=' + encodeURIComponent(item.name) + '" rel="noopener" target="_blank">Find this model on Amazon</a>';
-  return '<a class="amz" href="' + esc(amazonLink(item.asin, from || 'builder', demo)) + '" rel="sponsored nofollow noopener" target="_blank" aria-label="Check price on Amazon for ' + esc(item.name) + ' (opens in a new tab)">Check price on Amazon <span aria-hidden="true">↗</span></a><p class="paid">Paid link · We may earn a commission.</p>';
+  if (!forSale(item) || !isAsin(item.asin)) return '<p class="unavail">Not currently available</p>';
+  const label = item.checkAvailability ? 'Check availability on Amazon' : 'Check price on Amazon';
+  return '<a class="amz" ' + paidLinkAttrs(item.asin, from || 'builder', demo) + ' aria-label="' + label + ' for ' + esc(item.name) + ' (opens in a new tab)">' + label + ' <span aria-hidden="true">↗</span></a><p class="paid">Paid link · We may earn a commission.</p>';
 }

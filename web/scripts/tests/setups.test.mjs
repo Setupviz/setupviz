@@ -160,9 +160,11 @@ test('cached share pages can still build their cart using the latest site bundle
     removeAttribute(k) { delete this[k]; }
   };
   showBuyAll(link, [SV.get('keyboard', 'full'), SV.get('mouse', 'da3')], 'share-cart');
-  assert.equal(link.href, '/go/cart?a=B0BKW3LB2B,B0B6XTDJS1&from=share-cart');
+  assert.equal(link.href, 'https://www.amazon.com/gp/aws/cart/add.html?AssociateTag=setupvizcart-20&ASIN.1=B0BKW3LB2B&Quantity.1=1&ASIN.2=B0B6XTDJS1&Quantity.2=1&tag=setupvizcart-20');
+  assert.equal(link['data-referral'], '/e/cart?a=B0BKW3LB2B,B0B6XTDJS1&from=share-cart');
   showBuyAll(link, [{}], 'share-cart');
   assert.equal(link.href, undefined);
+  assert.equal(link['data-referral'], undefined);
   assert.equal(link['aria-disabled'], 'true');
 });
 
@@ -177,6 +179,19 @@ test('each featured layout clears all fit checks with four distinct, sourced pro
   }
 });
 
+function paidLinks(html) {
+  const anchors = [...html.matchAll(/<a [^>]*href="(https:\/\/www\.amazon\.com\/[^"]+)"[^>]*>/g)];
+  assert.doesNotMatch(html, /href="\/go\//);
+  assert.equal(anchors.length, (html.match(/rel="sponsored/g) || []).length);
+  assert.equal((html.match(/src="\/referrals\.js\?v=/g) || []).length, 1);
+  return anchors.map(([anchor, href]) => {
+    const [, asin, source] = anchor.match(/data-referral="\/e\/([A-Z0-9]{10})\?from=([a-z-]+)"/);
+    assert.match(anchor, /rel="sponsored nofollow noopener" target="_blank"/);
+    assert.equal(href, 'https://www.amazon.com/dp/' + asin + '?tag=setupvizgear-20');
+    return asin + '?from=' + source;
+  });
+}
+
 test('catalog pages and redirects match their exact product, without contacting Amazon', async () => {
   const e = env();
   const active = Object.values(SV.catalog).flat().filter(SV.forSale);
@@ -189,7 +204,7 @@ test('catalog pages and redirects match their exact product, without contacting 
     assert.ok(item.w > 0 && item.d > 0 && item.dims.w > 0 && item.dims.d > 0);
     const html = await (await call(e, '/gear/' + item.id)).text();
     const link = '/go/' + item.asin + '?from=product';
-    assert.ok(html.includes('href="' + link + '"'), item.name);
+    assert.deepEqual(paidLinks(html), [item.asin + '?from=product'], item.name);
     const redirect = await call(e, link);
     assert.equal(redirect.status, 302);
     assert.equal(redirect.headers.get('location'), 'https://www.amazon.com/dp/' + item.asin + '?tag=setupvizgear-20');
@@ -208,7 +223,7 @@ test('each fit list matches the committed gear and every smaller-pad option fits
     assert.equal(original.pick.monitor, item.id);
     const expected = [...SV.cats].filter(c => original.pick[c] && st[c].lvl < 2)
       .map(c => SV.get(c, original.pick[c]).asin + '?from=' + (c === 'monitor' ? 'fit' : 'fit-gear'));
-    assert.deepEqual([...html.matchAll(/href="\/go\/([^"]+)"/g)].map(m => m[1]).sort(), expected.sort(), path);
+    assert.deepEqual(paidLinks(html).sort(), expected.sort(), path);
     if (!alternative) continue;
     options++;
     for (const cat of ['monitor', 'keyboard', 'mouse']) assert.equal(alternative.pick[cat], original.pick[cat]);
@@ -233,8 +248,64 @@ test('buying guides compare one changed model and list both on the same desk', a
     assert.deepEqual(setups[0].desk, setups[1].desk);
     assert.deepEqual([...SV.cats].filter(c => setups[0].pick[c] !== setups[1].pick[c]), [g.cat]);
     assert.deepEqual(setups.map(s => s.pick[g.cat]), g.ids);
-    for (const id of g.ids) assert.ok(html.includes('/go/' + SV.get(g.cat, id).asin + '?from=guide'));
+    assert.deepEqual(paidLinks(html), g.ids.map(id => SV.get(g.cat, id).asin + '?from=guide'));
   }
+});
+
+test('only the configured tracking IDs reach Amazon for every active item and placement', async () => {
+  const e = env();
+  const groups = {
+    'setupvizgear-20': ['fit', 'fit-gear', 'product', 'product-cart', 'compare', 'guide'],
+    'setupvizbuilder-20': ['home', 'builder', 'builder-list', 'fix'],
+    'setupvizshare-20': ['share', 'share-list'],
+    'setupvizcart-20': ['builder-cart', 'home-cart', 'share-cart'],
+  };
+  assert.deepEqual(Object.keys(SV.amazonTags).sort(), Object.values(groups).flat().sort());
+  for (const { asin } of Object.values(SV.catalog).flat().filter(SV.forSale)) {
+    for (const [tag, places] of Object.entries(groups)) for (const place of places) {
+      const target = 'https://www.amazon.com/dp/' + asin + '?tag=' + tag;
+      assert.equal(SV.amazonLink(asin, place, 'gaming'), target);
+      const legacy = await call(e, '/go/' + asin + '?from=' + place + '&tag=untrusted-20', { method: 'HEAD' });
+      assert.equal(legacy.headers.get('location'), target);
+    }
+  }
+  for (const from of ['other', 'constructor', '__proto__', 'unknown&tag=bad-20', undefined])
+    assert.equal(SV.amazonLink('B07CMS5Q6P', from), 'https://www.amazon.com/dp/B07CMS5Q6P?tag=setupviz-20');
+  for (const asin of [undefined, '', 'B07CMS5Q6P?tag=other-20', 'invalid', 'a'.repeat(10)]) {
+    assert.equal(SV.amazonLink(asin, 'builder'), '');
+    assert.doesNotMatch(SV.buyLine({ asin, name: 'Bad model' }, 'builder'), /<a /);
+  }
+  for (const ids of [[], ['B07CMS5Q6P', 'B07CMS5Q6P'], ['B07CMS5Q6P', 'invalid'],
+    Object.values(SV.catalog).flat().filter(SV.forSale).slice(0, 11).map(i => i.asin)]) {
+    assert.equal(SV.cartLink(ids, 'builder-cart'), '');
+  }
+  assert.equal(e.points.length, 0);
+});
+
+test('direct referral counts are same-origin, allowlisted, optional and never redirect', async () => {
+  const e = env();
+  const item = '/e/B07CMS5Q6P?from=share-list&demo=remote-work';
+  const cart = '/e/cart?a=B07CMS5Q6P,B098JPSVKY&from=builder-cart';
+  assert.equal((await call(e, item)).status, 405);
+  assert.equal((await call(e, cart, { method: 'POST' })).status, 403);
+  assert.equal((await post(e, item, null, { origin: 'https://other.test' })).status, 403);
+  for (const path of ['/e/1234567890?from=builder', '/e/B07CMS5Q6P?from=unknown',
+    '/e/B07CMS5Q6P?from=builder-cart', '/e/B07CMS5Q6P?from=share&demo=other',
+    '/e/cart?a=B07CMS5Q6P&from=home-cart', '/e/cart?a=B07CMS5Q6P,B07CMS5Q6P&from=home-cart',
+    '/e/cart?a=B07CMS5Q6P,B098JPSVKY&from=share']) assert.equal((await post(e, path)).status, 400);
+  assert.equal(e.points.length, 0);
+  for (const link of [item, cart]) {
+    const result = await post(e, link);
+    assert.equal(result.status, 204);
+    assert.equal(result.headers.has('location'), false);
+  }
+  assert.deepEqual(e.points.map(p => p.blobs), [
+    ['item', 'share-list', 'B07CMS5Q6P', 'remote-work'],
+    ['cart', 'builder-cart', 'B07CMS5Q6P,B098JPSVKY']
+  ]);
+  assert.deepEqual(e.points.map(p => p.doubles), [[1,0,0,1],[2,0,0,1]]);
+  assert.equal((await post({}, item)).status, 204);
+  assert.equal((await post({ CLICKS: { writeDataPoint() { throw new Error('offline'); } } }, cart)).status, 204);
 });
 
 test('a user-activated referral is distinct from a raw request or a preload', async () => {
@@ -260,13 +331,16 @@ test('shopping lists preserve placement, exact selection and approved demo audie
   for (const from of ['home', 'builder', 'share']) {
     const event = await post(e, '/e?n=shop_' + from);
     assert.equal(event.status, 204);
-    const route = SV.cartLink(['B07CMS5Q6P', 'B098JPSVKY'], from + '-cart', 'gaming');
+    const direct = SV.cartLink(['B07CMS5Q6P', 'B098JPSVKY'], from + '-cart', 'gaming');
+    const route = '/go/cart?a=B07CMS5Q6P,B098JPSVKY&from=' + from + '-cart&demo=gaming';
     const result = await call(e, route);
+    assert.equal(result.headers.get('location'), direct);
     const url = new URL(result.headers.get('location'));
     assert.equal(url.origin, 'https://www.amazon.com');
+    assert.equal(url.pathname, '/gp/aws/cart/add.html');
     assert.deepEqual(Object.fromEntries(url.searchParams), {
       AssociateTag: 'setupvizcart-20', 'ASIN.1': 'B07CMS5Q6P', 'Quantity.1': '1',
-      'ASIN.2': 'B098JPSVKY', 'Quantity.2': '1'
+      'ASIN.2': 'B098JPSVKY', 'Quantity.2': '1', tag: 'setupvizcart-20'
     });
     assert.deepEqual(e.points.at(-1).blobs, ['cart', from + '-cart', 'B07CMS5Q6P,B098JPSVKY', 'gaming']);
   }
@@ -274,8 +348,8 @@ test('shopping lists preserve placement, exact selection and approved demo audie
   for (const bad of ['', 'B07CMS5Q6P,', 'unknown', 'B07CMS5Q6P,B07CMS5Q6P', 'B098JPSVKY,bad'])
     assert.equal((await call(e, '/go/cart?a=' + bad)).status, 404);
   assert.equal(e.points.length, before);
-  const single = await call(e, SV.amazonLink('B07CMS5Q6P', 'share-list'));
-  assert.match(single.headers.get('location'), /tag=setupvizshare-20$/);
+  const single = await call(e, '/go/B07CMS5Q6P?from=share-list');
+  assert.equal(single.headers.get('location'), 'https://www.amazon.com/dp/B07CMS5Q6P?tag=setupvizshare-20');
 });
 
 test('fit pages exist, answer the question, and are in the sitemap', async () => {
@@ -285,7 +359,7 @@ test('fit pages exist, answer the question, and are in the sitemap', async () =>
   const html = await page.text();
   assert.match(html, /<h1>Will the Dell 34 Plus USB-C curved \(S3425DW\) fit on a 40 × 20 in desk\?<\/h1>/);
   assert.match(html, /class="verdict"/);
-  assert.match(html, /\/go\/B0F1H325FN\?from=fit/);
+  assert.ok(paidLinks(html).includes('B0F1H325FN?from=fit'));
   const hub = await (await call(e, '/fit/47x24-desk')).text();
   assert.match(hub, /monitors we checked/);
   const go = await call(e, '/go/B0F1H325FN?from=fit');

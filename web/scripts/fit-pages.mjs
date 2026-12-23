@@ -118,7 +118,7 @@ export function fitPages(SV, IMG) {
       const checked = ['monitor', 'keyboard', 'mouse', 'pad'].filter((c) => f.sum.cats.includes(c)).map((c) => {
         const item = SV.get(c, f.setup.pick[c]), st = f.sum.status[c];
         const price = st.lvl < 2 && item.asin && SV.forSale(item) ?
-          `<a class="fit-price" href="${esc(SV.amazonLink(item.asin, c === 'monitor' ? 'fit' : 'fit-gear'))}" target="_blank" rel="sponsored nofollow noopener" aria-label="Amazon price for ${esc(item.name)} (opens in a new tab)" aria-describedby="fitPaid">Amazon price <span aria-hidden="true">↗</span></a>` : '';
+          `<a class="fit-price" ${SV.paidLinkAttrs(item.asin, c === 'monitor' ? 'fit' : 'fit-gear')} aria-label="Amazon price for ${esc(item.name)} (opens in a new tab)" aria-describedby="fitPaid">Amazon price <span aria-hidden="true">↗</span></a>` : '';
         const kind = c === 'pad' ? (SV.isMat(item) ? 'Desk mat' : 'Mouse pad') : SV.labels[c];
         return `<li><div><span>${dot(st.lvl)}${esc(kind)} · ${esc(WORD[st.lvl])}</span>
           <a href="/gear/${esc(item.id)}">${esc(item.name)}</a>${st.lvl ? `<span>${esc(st.msg)}</span>` : ''}</div>${price}</li>`;

@@ -47,59 +47,41 @@ function secure(response) {
 }
 
 
-// Paid links go through /go so clicks can be counted without cookies or
-// per-visitor data. Only catalog ASINs redirect, so this is not an open redirect.
-// DEFAULT_TAGS maps a placement to its Associates tracking ID; AMAZON_TAGS
-// (optional JSON) overrides it. Anything else uses PRICE_TAG.
-// CLICKS (optional Analytics Engine binding) records requests, same-origin
-// navigations and the subset that explicitly report a user gesture.
-// One Associates tracking ID per part of the site, so Amazon reports show which part earns.
-const DEFAULT_TAGS = {
-  'builder': 'setupvizbuilder-20', 'fix': 'setupvizbuilder-20', 'builder-list': 'setupvizbuilder-20',
-  'home': 'setupvizbuilder-20', 'home-cart': 'setupvizcart-20',
-  'builder-cart': 'setupvizcart-20', 'share-cart': 'setupvizcart-20',
-  'share': 'setupvizshare-20', 'share-list': 'setupvizshare-20',
-  'product': 'setupvizgear-20', 'product-cart': 'setupvizgear-20',
-  'fit': 'setupvizgear-20', 'fit-gear': 'setupvizgear-20',
-  'compare': 'setupvizgear-20', 'guide': 'setupvizgear-20',
-};
-const GO_PLACES = Object.keys(DEFAULT_TAGS);
-function goRedirect(request, url, env) {
-  if (request.method !== 'GET' && request.method !== 'HEAD')
-    return new Response(null, { status: 405, headers: { ...SEC, allow: 'GET, HEAD' } });
-  const asinOk = (a) => PRICE_ASINS.includes(a);
-  const from = GO_PLACES.includes(url.searchParams.get('from')) ? url.searchParams.get('from') : 'other';
-  let tags = { ...DEFAULT_TAGS };
-  try { Object.assign(tags, JSON.parse(env?.AMAZON_TAGS || '{}') || {}); } catch {}
-  const tag = typeof tags[from] === 'string' && /^[a-z0-9-]{3,40}-2[0-9]$/.test(tags[from]) ? tags[from] : PRICE_TAG;
-  const parts = url.pathname.split('/').filter(Boolean);
-  let target, kind, asins;
-  if (parts.length === 2 && parts[1] === 'cart') {
-    asins = (url.searchParams.get('a') || '').split(',');
-    if (asins.length > 10 || !asins.every(asinOk) || new Set(asins).size !== asins.length) return null;
-    const q = ['AssociateTag=' + tag];
-    asins.forEach((a, i) => q.push('ASIN.' + (i + 1) + '=' + a, 'Quantity.' + (i + 1) + '=1'));
-    target = 'https://www.amazon.com/gp/aws/cart/add.html?' + q.join('&');
-    kind = 'cart';
-  } else {
-    if (parts.length !== 2 || !asinOk(parts[1])) return null;
-    asins = [parts[1]];
-    target = 'https://www.amazon.com/dp/' + parts[1] + '?tag=' + tag;
-    kind = 'item';
-  }
-  const demo = SVW.SV.demoAudience(url.searchParams.get('demo'));
-  const blobs = [kind, from, asins.join(',')];
-  if (demo) blobs.push(demo);
+// Current links go straight to Amazon. A separate /e/ POST counts a
+// browser-reported activation. Cached pages and bookmarks can still use
+// /go/ with the same destination builder and active catalog allowlist.
+function referral(request, url, env, beacon) {
   const headers = request.headers;
+  if (beacon ? request.method !== 'POST' : !['GET', 'HEAD'].includes(request.method))
+    return new Response(null, { status: 405, headers: { ...SEC, allow: beacon ? 'POST' : 'GET, HEAD' } });
+  if (beacon && headers.get('origin') !== url.origin)
+    return new Response(null, { status: 403, headers: SEC });
+
+  const source = url.searchParams.get('from');
+  const from = Object.hasOwn(SVW.SV.amazonTags, source) ? source : 'other';
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (parts.length !== 2) return null;
+  const key = parts[1];
+  const cart = key === 'cart';
+  const asins = cart ? (url.searchParams.get('a') || '').split(',') : [key];
+  const demo = SVW.SV.demoAudience(url.searchParams.get('demo'));
+  if (asins.length > 10 || !asins.every(a => PRICE_ASINS.includes(a)) || new Set(asins).size !== asins.length) return null;
+  if (beacon && (from === 'other' || cart !== from.endsWith('-cart') ||
+      (cart && asins.length < 2) || (url.searchParams.has('demo') && !demo))) return null;
+
   const speculative = ['purpose', 'sec-purpose', 'x-moz'].some(key => /prefetch|prerender/i.test(headers.get(key)));
-  if (request.method === 'GET' && !speculative) {
-    // WebKit can send the navigation headers without Sec-Fetch-User. Keep
-    // the counts separate and discard the headers after this request.
-    const navigation = headers.get('sec-fetch-mode') === 'navigate' && headers.get('sec-fetch-site') === 'same-origin';
+  if (beacon || (request.method === 'GET' && !speculative)) {
+    const blobs = [cart ? 'cart' : 'item', from, asins.join(',')];
+    if (demo) blobs.push(demo);
+    // Keep historical navigation and user-gesture counts separate from the
+    // new best-effort beacons. None of these counts proves a purchase.
+    const navigation = !beacon && headers.get('sec-fetch-mode') === 'navigate' && headers.get('sec-fetch-site') === 'same-origin';
     const activated = navigation && headers.get('sec-fetch-user') === '?1';
-    const doubles = [asins.length, Number(activated), Number(navigation)];
+    const doubles = beacon ? [asins.length, 0, 0, 1] : [asins.length, Number(activated), Number(navigation)];
     try { env?.CLICKS?.writeDataPoint({ blobs, doubles, indexes: [from] }); } catch {}
   }
+  if (beacon) return new Response(null, { status: 204, headers: SEC });
+  const target = cart ? SVW.SV.cartLink(asins, from) : SVW.SV.amazonLink(key, from);
   return new Response(null, { status: 302, headers: { ...SEC, location: target, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
 
@@ -112,7 +94,8 @@ export default {
       url.hostname = 'setupviz.com';
       return secure(Response.redirect(url, 301));
     }
-    if (url.pathname.startsWith('/go/')) return goRedirect(request, url, env) || serveAsset('/404.html', request, url.hostname, 404);
+    if (url.pathname.startsWith('/e/')) return referral(request, url, env, true) || new Response(null, { status: 400, headers: SEC });
+    if (url.pathname.startsWith('/go/')) return referral(request, url, env, false) || serveAsset('/404.html', request, url.hostname, 404);
     if (url.pathname === '/api/prices') return secure(await amazonPrices(request, env));
     const setups = await setupsRoute(request, url, env, ctx);
     if (setups) return setups;

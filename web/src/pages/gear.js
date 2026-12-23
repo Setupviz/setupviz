@@ -2,8 +2,11 @@
 // filtered catalog. Only IDs from the built page are ever accepted.
 import { rows } from './browse.js';
 import { esc } from '../html.js';
+import { paidLinkAttrs } from '../affiliate.js';
+import { watchPaidLinks } from '../referrals.js';
 import { track, copySetupLink } from '../client.js';
 
+watchPaidLinks();
 const items = new Map();
 const dialog = document.querySelector('.comparison');
 const selects = Array.from(dialog.querySelectorAll('select'));
@@ -69,9 +72,9 @@ function draw(){
     (a.g && b.g ? fact('Weight', s => s.g + ' g') : '') + (a.type && b.type ? fact('Type', s => s.type) : '');
   dialog.querySelector('.compare-actions').innerHTML = current.map(item => {
     const name = esc(item.name);
-    return '<div>' + (item.price ?
-      '<a class="compare-price" target="_blank" rel="sponsored nofollow noopener" aria-describedby="comparePaid" aria-label="Amazon price for ' +
-      name + ' (opens in a new tab)" href="' + esc(item.price) + '">Amazon price <span aria-hidden="true">↗</span></a>' : '') +
+    return '<div>' + (item.asin ?
+      '<a class="compare-price" ' + paidLinkAttrs(item.asin, 'compare') + ' aria-describedby="comparePaid" aria-label="Amazon price for ' +
+      name + ' (opens in a new tab)">Amazon price <span aria-hidden="true">↗</span></a>' : '') +
       '<a aria-label="Try on desk, ' + name + '" href="' + item.tryUrl + '">Try on desk</a>' +
       '<a aria-label="Specs for ' + name + '" href="/gear/' + item.id + '">Specs</a></div>';
   }).join('');

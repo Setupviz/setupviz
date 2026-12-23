@@ -7,6 +7,7 @@ import { FIT_DESKS } from './desk-sizes.mjs';
 import { browseTools } from './browse.mjs';
 import { alternatives, compareControl, compareHref, comparisonDialog, planArt } from './comparisons.mjs';
 import { guides, matchingGuide } from './guide-data.mjs';
+import { availabilityNote, referenceMonitor } from './retired-monitors.mjs';
 
 const SITE = 'https://setupviz.com';
 export const inch = (mm) => (mm / 25.4).toFixed(1).replace(/\.0$/, '') + ' in';
@@ -95,7 +96,7 @@ function rows(cat, item, SV) {
   if (cat === 'monitor') {
     if (item.diagonalIn) r.push(['Screen size', item.diagonalIn + ' in diagonal']);
     r.push(['Width', both(item.dims?.w ?? item.w)]);
-    if (item.dims?.h) r.push(['Height', both(item.dims.h)]);
+    if (item.dims?.h) r.push([item.dims.d < item.d - 1 ? 'Height without stand' : 'Height with stand', both(item.dims.h)]);
     r.push(['Depth with stand', both(item.d)]);
     if (item.base) r.push(['Stand footprint on the desk', both(item.base[0]) + ' wide × ' + both(item.base[1]) + ' deep']);
   } else {
@@ -144,7 +145,7 @@ function otherSizes(cat, item, related) {
 }
 
 function monitorGuides(item) {
-  return `<h2>Check this monitor on a common desk size</h2>
+  return `<h2 id="desk-sizes">Check this monitor on a common desk size</h2>
   <ul class="sizes">${FIT_DESKS.map(d => `<li><a href="/fit/${esc(item.id)}-on-${d.slug}-desk">${esc(d.name)}</a></li>`).join('')}</ul>`;
 }
 
@@ -158,20 +159,27 @@ export function gearPages(SV) {
   <div class="catalog-head"><h2>${esc(plural[cat])}</h2><span>Width × ${cat === 'mouse' ? 'length' : 'depth'}</span></div>
   <ul>${items.map(item => catalogRow(cat, item, related.get(item.id)[0], SV)).join('\n')}</ul>
 </section>`);
-    for (const item of items) {
+    const articles = cat === 'monitor' ? items.concat(SV.catalog.monitor.filter(referenceMonitor)) : items;
+    for (const item of articles) {
       const path = '/gear/' + item.id;
       const label = cat === 'pad' ? (item.kind === 'mat' ? 'desk mat' : 'mouse pad') : SV.labels[cat].toLowerCase();
-      const title = `${item.name} dimensions | SetupViz`;
+      const subject = cat === 'monitor' && item.model && item.name.includes('(' + item.model + ')')
+        ? item.brand + ' ' + item.model : item.name;
+      const topic = cat === 'monitor' ? 'dimensions & stand depth' :
+        cat === 'mouse' && item.g ? 'weight & dimensions' : 'dimensions';
+      const title = `${subject} ${topic} | SetupViz`;
       const size = cat === 'monitor' ? `${inch(item.w)} wide and ${inch(item.d)} deep with the stand` : `${inch(item.w)} × ${inch(item.d)}`;
-      const description = `${item.name} measurements: ${size}. Check whether this ${label} fits on your desk before you buy.`;
+      const description = cat === 'mouse' && item.g
+        ? `The ${item.name} weighs ${item.g} g and measures ${item.d} mm long by ${item.w} mm wide. Compare grip, mouse pad travel and dimensions in inches.`
+        : `${item.name} measurements: ${size}. Check whether this ${label} fits on your desk before you buy.`;
       const table = rows(cat, item, SV).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('\n');
       const source = /^https:\/\//.test(item.dimsSource || '')
         ? `<p style="font-size:14px;color:#8F8F8F">Measurements from the <a href="${esc(item.dimsSource)}" rel="noopener" target="_blank">manufacturer's published specs</a>. Dimensions may be rounded. Confirm the exact model before buying.${item.base ? ' Stand outlines are estimates from drawings and product photos.' : ''}</p>`
         : '<p style="font-size:14px;color:#8F8F8F">Measurement source not recorded. Confirm the dimensions with the manufacturer before buying.</p>';
-      const buyLabel = item.checkAvailability ? 'Check on Amazon' : 'Amazon price';
-      const buy = item.asin
-        ? `<a class="pill price-button" ${SV.paidLinkAttrs(item.asin, 'product')}>${buyLabel} <span aria-hidden="true">↗</span></a>` : '';
-      const others = related.get(item.id);
+      const buyLabel = item.checkAvailability ? 'Check availability on Amazon' : 'Check price on Amazon';
+      const buy = SV.forSale(item) && item.asin
+        ? `<a class="pill price-button" ${SV.paidLinkAttrs(item.asin, 'product')} aria-describedby="product-paid">${buyLabel} <span aria-hidden="true">↗</span></a>` : '';
+      const others = related.get(item.id) || [];
       // Link preview: this product on a 55 × 28 in desk with our picks for the rest, to scale.
       const desk = { w: 1400, d: 700 };
       const pick = { ...SV.recommend(NONE, desk), [cat]: item.id };
@@ -188,9 +196,11 @@ export function gearPages(SV) {
     <h1>${esc(item.name)}</h1>
     ${drawing(cat, item)}
     ${item.why ? `<p class="product-why">${esc(units(item.why))}</p>` : ''}
-    <div class="cta">${buy}<a class="pill pill-dark" href="/builder?try=${cat}:${esc(item.id)}">Try on desk</a>
-      ${buy ? '<p class="paid">Paid link to Amazon · We may earn a commission.</p>' : ''}</div>
+    <div class="cta">${buy}${item.retired ? '<a class="pill pill-dark" href="#desk-sizes">Check a desk size ↓</a>' :
+      `<a class="pill pill-dark" href="/builder?try=${cat}:${esc(item.id)}">Try on desk</a>`}
+      ${buy ? '<p class="paid" id="product-paid">Paid link to Amazon.com (US) · We may earn a commission.</p>' : ''}</div>
   </div>
+  ${availabilityNote(SV, item)}
   <h2>Dimensions</h2>
   <table>
 ${table}

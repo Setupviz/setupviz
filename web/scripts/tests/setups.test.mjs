@@ -212,6 +212,48 @@ test('catalog pages and redirects match their exact product, without contacting 
   }
 });
 
+test('old MSI links answer for the original monitor without offering it for sale', async () => {
+  const e = env();
+  const sitemap = await (await call(e, '/sitemap.xml')).text();
+  const catalog = await (await call(e, '/gear')).text();
+  for (const [id, other] of Object.entries({
+    msig32c4xs: 'msig32c4x', msimag255pxf: 'msimag255xf', msimegx: 'msimag341cqpqdoledx28',
+  })) {
+    const retired = SV.get('monitor', id);
+    const alternative = SV.get('monitor', other);
+    assert.ok(!SV.forSale(retired) && SV.forSale(alternative));
+    assert.equal(retired.w, alternative.w);
+    assert.ok(!catalog.includes('href="/gear/' + id + '"'));
+    const path = '/gear/' + id;
+    const page = await call(e, path);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.ok(sitemap.includes(path + '</loc>'));
+    assert.ok(html.includes('<h1>' + retired.name + '</h1>'));
+    assert.ok(html.includes('href="/gear/' + other + '"'));
+    assert.doesNotMatch(html, /data-referral=|href="\/builder\?try=/);
+    for (const d of FIT_DESKS) {
+      const tail = '-on-' + d.slug + '-desk';
+      const fit = '/fit/' + id + tail;
+      assert.ok(sitemap.includes(fit + '</loc>') && html.includes('href="' + fit + '"'));
+      const guide = await call(e, fit);
+      assert.equal(guide.status, 200);
+      const view = await guide.text();
+      assert.ok(view.includes('href="/fit/' + other + tail + '"'));
+      assert.ok(view.includes('Reference only') && !view.includes('try=monitor:' + id));
+      const layout = SV.decode(view.match(/href="\/builder\?s=([^"]+)"/)[1]).setup;
+      assert.equal(layout.pick.monitor, id);
+      assert.equal(layout.desk.w, d.w);
+      const status = SV.check(layout, String);
+      const permitted = ['keyboard','mouse','pad'].filter(c => layout.pick[c] && status[c].lvl < 2);
+      assert.deepEqual(paidLinks(view).sort(), permitted.map(c => SV.get(c, layout.pick[c]).asin + '?from=fit-gear').sort());
+      const list = await (await call(e, '/fit/' + d.slug + '-desk')).text();
+      assert.ok(!list.includes('href="' + fit + '"'));
+    }
+  }
+  assert.equal((await call(e, '/gear/old-unknown-model')).status, 404);
+});
+
 test('each fit list matches the committed gear and every smaller-pad option fits', async () => {
   const e = env();
   let options = 0;

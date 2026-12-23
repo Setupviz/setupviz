@@ -9,6 +9,7 @@ import { FIT_DESKS } from './desk-sizes.mjs';
 import { productTerms } from '../src/search.js';
 import { browseTools } from './browse.mjs';
 import { planArt } from './comparisons.mjs';
+import { availabilityNote, referenceMonitor } from './retired-monitors.mjs';
 
 export { FIT_DESKS };
 const NONE = { grip: '', hand: '', use: '' };
@@ -103,7 +104,7 @@ function fitRow({ m, f, v, path, outcome }) {
 }
 
 export function fitPages(SV, IMG) {
-  const monitors = SV.catalog.monitor.filter(SV.forSale);
+  const monitors = SV.catalog.monitor.filter(m => SV.forSale(m) || referenceMonitor(m));
   const pages = [];
   for (const desk of FIT_DESKS) {
     const rows = [];
@@ -112,7 +113,7 @@ export function fitPages(SV, IMG) {
       const v = verdict(f, desk);
       const path = `/fit/${m.id}-on-${desk.slug}-desk`;
       const outcome = v.missing ? 'partial' : ['fits', 'tight', 'fails'][v.lvl];
-      rows.push({ m, f, v, path, outcome });
+      if (SV.forSale(m)) rows.push({ m, f, v, path, outcome });
       const title = `Will the ${m.name} fit on a ${desk.name} desk? | SetupViz`;
       const description = `${v.line} Checked to scale with the monitor's sourced measurements.`;
       const checked = ['monitor', 'keyboard', 'mouse', 'pad'].filter((c) => f.sum.cats.includes(c)).map((c) => {
@@ -120,7 +121,7 @@ export function fitPages(SV, IMG) {
         const price = st.lvl < 2 && item.asin && SV.forSale(item) ?
           `<a class="fit-price" ${SV.paidLinkAttrs(item.asin, c === 'monitor' ? 'fit' : 'fit-gear')} aria-label="Amazon price for ${esc(item.name)} (opens in a new tab)" aria-describedby="fitPaid">Amazon price <span aria-hidden="true">↗</span></a>` : '';
         const kind = c === 'pad' ? (SV.isMat(item) ? 'Desk mat' : 'Mouse pad') : SV.labels[c];
-        return `<li><div><span>${dot(st.lvl)}${esc(kind)} · ${esc(WORD[st.lvl])}</span>
+        return `<li><div><span>${dot(st.lvl)}${esc(kind)} · ${esc(WORD[st.lvl])}${item.retired ? ' · Reference only' : ''}</span>
           <a href="/gear/${esc(item.id)}">${esc(item.name)}</a>${st.lvl ? `<span>${esc(st.msg)}</span>` : ''}</div>${price}</li>`;
       }).join('\n');
       const advice = fixes(f).map((t) => `<li>${esc(t)}</li>`).join('\n');
@@ -137,8 +138,9 @@ export function fitPages(SV, IMG) {
     <h1>Will the ${esc(m.name)} fit on a ${esc(desk.name)} desk?</h1>
     <p class="verdict">${dot(v.lvl)}${esc(v.line)}</p>
     <figure>${fitDrawing(SV, IMG, f, imageAlt)}<figcaption>Top view to scale · Estimated fit</figcaption></figure>
-    <div class="cta"><a class="pill price-button" href="#gear">Gear &amp; prices ↓</a><a class="pill pill-dark" href="/builder?try=monitor:${esc(m.id)}">Try on my desk</a></div>
+    <div class="cta"><a class="pill price-button" href="#gear">Gear &amp; prices ↓</a>${m.retired ? '' : `<a class="pill pill-dark" href="/builder?try=monitor:${esc(m.id)}">Try on my desk</a>`}</div>
   </div>
+  ${availabilityNote(SV, m, desk)}
   <section class="shop-fit" id="gear" aria-labelledby="checkedTitle">
     <h2 id="checkedTitle">Gear in this layout</h2>
     ${v.missing ? `<p>We left out ${esc(v.missing)} to avoid an overlap or overhang.</p>` : ''}

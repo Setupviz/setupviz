@@ -38,7 +38,7 @@ Imports run one way: data, then rules, then layout and picks, then browser code.
 | `examples.js`, `search.js` | The editable homepage layouts and the search terms shared by the catalog, fit guides and builder. |
 | `desk.js` | Desk size limits, reading typed sizes, showing lengths. |
 | `products.js` | Looking products up, and the words for categories and answers. |
-| `links.js` | Paid links and the measurement-source note. |
+| `affiliate.js`, `links.js` | Amazon tracking IDs, direct product and cart links, and the measurement-source note. |
 | `geometry.js` | Rectangles, overhang and monitor stand outlines. |
 | `fit.js` | Every fit rule: Fits, Tight or Won't fit. |
 | `baseline.js` | The original recommender and layout, kept as the baseline the current rules are measured against. |

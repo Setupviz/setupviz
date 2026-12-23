@@ -13,6 +13,20 @@ const origin = 'http://127.0.0.1:4342';
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
 const url = async locator => new URL(await locator.getAttribute('href'), origin);
 
+async function checkPaid(link, asins, source, tag) {
+  const single = asins.length === 1;
+  const dest = await url(link);
+  assert.equal(dest.origin, 'https://www.amazon.com');
+  assert.equal(dest.pathname, single ? '/dp/' + asins[0] : '/gp/aws/cart/add.html');
+  const args = single ? [] : [['AssociateTag', tag], ...asins.flatMap((asin, i) =>
+    [['ASIN.' + (i + 1), asin], ['Quantity.' + (i + 1), '1']])];
+  assert.deepEqual([...dest.searchParams], [...args, ['tag', tag]]);
+  assert.equal(await link.getAttribute('data-referral'), '/e/' + (single ? asins[0] + '?' :
+    'cart?a=' + asins.join(',') + '&') + 'from=' + source);
+  assert.equal(await link.getAttribute('rel'), 'sponsored nofollow noopener');
+  assert.equal(await link.getAttribute('target'), '_blank');
+}
+
 async function checkScreen(page) {
   assert.equal(await page.evaluate(() => {
     const elements = [document.documentElement, ...document.querySelectorAll('dialog[open], .navin, .guide-pair')];
@@ -47,8 +61,7 @@ async function compare(page) {
   await checkScreen(page);
   await view.locator('select').last().selectOption('k380s');
   assert.ok(await view.locator('#pairGuide').isHidden());
-  assert.equal((await url(view.locator('.compare-price').last())).pathname, '/go/B0BT4DP7SC');
-  assert.equal((await url(view.locator('.compare-price').last())).searchParams.get('from'), 'compare');
+  await checkPaid(view.locator('.compare-price').last(), ['B0BT4DP7SC'], 'compare', 'setupvizgear-20');
   await page.click('#copyCompare');
   const link = new URL(await page.evaluate(() => window.copied));
   assert.equal(link.searchParams.get('compare'), 'mx-keys-mini,k380s');
@@ -82,9 +95,9 @@ async function shop(page) {
     assert.deepEqual(SV.decode(code).setup.pick, example.pick);
     await open();
     const rows = ['monitor', 'keyboard', 'mouse', 'pad'].map(c => SV.get(c,example.pick[c]).asin);
-    const link = await url(cart);
-    assert.equal(link.searchParams.get('from'), 'home-cart');
-    assert.equal(link.searchParams.get('a'), rows.join(','));
+    await checkPaid(cart, rows, 'home-cart', 'setupvizcart-20');
+    for (const [i, asin] of rows.entries())
+      await checkPaid(dialog.locator('.shop-price').nth(i), [asin], 'home', 'setupvizbuilder-20');
     await close();
   }
   await page.selectOption('#demoKeyboard', 'full');
@@ -98,14 +111,16 @@ async function shop(page) {
   await checkScreen(page);
   const boxes = dialog.locator('input');
   await boxes.first().uncheck();
-  assert.equal((await url(cart)).searchParams.get('a').split(',').length, 3);
+  await checkPaid(cart, ['B0BT4DP7SC', 'B004YAVF8I', 'B000UEZ37G'], 'builder-cart', 'setupvizcart-20');
+  assert.match(await dialog.locator('#shopHint').innerText(), /Add to Cart/);
   await boxes.nth(1).uncheck();
+  await checkPaid(cart, ['B004YAVF8I', 'B000UEZ37G'], 'builder-cart', 'setupvizcart-20');
   await boxes.nth(3).uncheck();
-  const single = await url(cart);
-  assert.equal(single.pathname, '/go/B004YAVF8I');
-  assert.equal(single.searchParams.get('from'), 'builder-list');
+  await checkPaid(cart, ['B004YAVF8I'], 'builder-list', 'setupvizbuilder-20');
+  assert.doesNotMatch(await dialog.locator('#shopHint').innerText(), /Add to Cart/);
   await boxes.nth(2).uncheck();
   assert.equal(await cart.getAttribute('href'), null);
+  assert.equal(await cart.getAttribute('data-referral'), null);
   await page.keyboard.press('Escape');
   assert.ok(await page.locator('nav [data-shop]').evaluate(el => el === document.activeElement));
   await page.click('.slot[data-id=keyboard] [data-act=remove]');
@@ -124,9 +139,71 @@ async function shop(page) {
   await page.goto(origin + '/share?s=' + SV.encode({ desk, pick, pos }, {}));
   await open();
   assert.ok(await dialog.locator('input[value=m185]').isDisabled());
-  assert.ok(!(await url(cart)).searchParams.get('a').includes('B004YAVF8I'));
-  assert.equal((await url(cart)).searchParams.get('from'), 'share-cart');
+  await checkPaid(cart, ['B0G49SZ24N', 'B0BT4DP7SC', 'B000UEZ37G'], 'share-cart', 'setupvizcart-20');
+  await checkPaid(dialog.locator('.shop-price').first(), ['B0G49SZ24N'], 'share-list', 'setupvizshare-20');
   await close();
+
+  // Exercise the opt-in state without depending on live stock or any
+  // particular item staying flagged after a future inventory check.
+  const roomy = { w: 1600, d: 800 };
+  const picks = { ...examples.work.pick, monitor: 'msimpg272qrfx36', mouse: 'beastxpro' };
+  const code = SV.encode({ desk: roomy, pick: picks, pos: SV.layout(roomy, picks) }, {});
+  await page.goto(origin + '/share?s=' + code);
+  await page.evaluate(() => {
+    for (const cat of ['monitor', 'mouse']) {
+      for (const item of window.SV.catalog[cat]) item.checkAvailability = true;
+    }
+  });
+  await open();
+  assert.equal(await dialog.locator('.shop-row .shop-warning').count(), 2);
+  await checkPaid(cart, ['B098JPSVKY', 'B09DV8WKK8'], 'share-cart', 'setupvizcart-20');
+  await checkPaid(dialog.locator('.shop-price').first(), ['B0GHQWM3QD'], 'share-list', 'setupvizshare-20');
+  await boxes.first().check();
+  await close();
+  await open();
+  await checkPaid(cart, ['B0GHQWM3QD', 'B098JPSVKY', 'B09DV8WKK8'], 'share-cart', 'setupvizcart-20');
+  await close();
+}
+
+// Intercept at the browser context, including the first request in each new
+// tab. Never navigate to Amazon or create artificial affiliate traffic.
+async function handoff() {
+  const page = await browser.newPage();
+  const context = page.context();
+  const destinations = [];
+  context.setDefaultTimeout(10000);
+  await context.route('**/*', route => {
+    const dest = new URL(route.request().url());
+    if (dest.origin === origin && !dest.pathname.startsWith('/go/')) return route.continue();
+    destinations.push(dest.href);
+    return route.fulfill({ contentType: 'text/html', body: '<title>Offline destination</title>' });
+  });
+  async function activate(link, keyboard = false) {
+    const href = (await url(link)).href;
+    const popup = context.waitForEvent('page');
+    if (keyboard) await link.press('Enter');
+    else await link.click();
+    const tab = await popup;
+    await tab.waitForLoadState();
+    assert.equal(tab.url(), href);
+    assert.deepEqual(destinations.splice(0), [href]);
+    await tab.close();
+  }
+  await page.goto(origin + '/gear/g305');
+  const product = page.locator('a.price-button');
+  await checkPaid(product, ['B07CMS5Q6P'], 'product', 'setupvizgear-20');
+  await activate(product, true);
+  await page.goto(origin + '/home');
+  await page.locator('[data-shop]').first().click();
+  await activate(page.locator('#buyAll'));
+  // Even with analytics unavailable the link must open the same destination.
+  await page.evaluate(() => { navigator.sendBeacon = () => { throw new Error('blocked'); }; });
+  await activate(page.locator('.shop-price').first());
+  await context.close();
+  const refs = events.filter(([kind]) => kind !== 'event');
+  assert.deepEqual(refs, [['item', 'product', 'B07CMS5Q6P'], ['cart', 'home-cart',
+    ['monitor','keyboard','mouse','pad'].map(c => SV.get(c, examples.everyday.pick[c]).asin).join(',')]]);
+  console.log('PASS direct item and cart handoff, click counts and blocked analytics');
 }
 
 try {
@@ -155,6 +232,7 @@ try {
   for (const step of ['shop_home', 'shop_builder', 'shop_share', 'compare_open', 'example_work', 'example_gaming', 'example_compact'])
     assert.ok(events.some(([kind,name]) => kind === 'event' && name === step), step);
   assert.ok(events.every(b => b[0] === 'event'));
+  await handoff();
 } finally {
   await browser.close();
   server.close();

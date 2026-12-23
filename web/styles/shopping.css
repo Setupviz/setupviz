@@ -17,7 +17,8 @@ body:has(.shop-dialog[open]){overflow:hidden}
 .shop-head button{display:grid;place-items:center;flex:none;width:44px;height:44px;background:none;border:0;border-radius:10px;color:#CCC;font:400 25px/1 var(--font);cursor:pointer}
 .shop-head button:hover{background:var(--raise);color:white}
 .shop-body p{margin:4px 0;font:400 14px/1.5 var(--font);color:#CCC}
-.shop-body .shop-warning{margin:10px 0;color:#F5C542}
+.shop-body .shop-warning{color:#F5C542}
+.shop-body p.shop-warning{margin:10px 0}
 .shop-body #shopPaid,.shop-foot p{font-size:12px;color:#ADADAD}
 .shop-body ul{margin:16px 0;padding:0;list-style:none;border-top:1px solid var(--line-2)}
 .shop-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:14px;line-height:1.4}

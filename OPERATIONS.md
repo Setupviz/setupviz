@@ -11,21 +11,27 @@
 
 The shopping list emits `shop_home`, `shop_builder` or `shop_share` on open. The comparison tool emits `compare_open` and homepage example changes emit `example_*`. These are aggregate events in `setupviz_clicks`. A visitor can trigger each event multiple times.
 
-The following Analytics Engine query groups item and cart requests by the link's location. The redirect skips HEAD and explicit prefetch and prerender requests. The navigation count includes same-origin browser navigations. The activated count is a subset that also reports a user gesture. WebKit can omit the gesture header. Automated requests can imitate these headers. Earlier releases did not record these two fields.
+Amazon links use the tracking IDs in `web/src/affiliate.js`. Static pages, interactive tools and older `/go/` links use the same mapping. Deploy a new build to change it. Cart URLs use the same ID for `AssociateTag` and `tag`. The shopper confirms the selection on Amazon. One selected item opens its product page.
+
+The browser sends a separate first-party count for a click, tap, middle click or keyboard activation. These counts are approximate. Script blockers and context-menu actions can skip them, and repeated clicks can produce multiple counts. Following a direct link does not depend on sending the count. Older `/go/` requests retain separate navigation and user-gesture fields. HEAD and explicit prefetch requests are skipped.
 
 ```sql
-SELECT blob2 AS placement,
-       SUM(_sample_interval) AS requests,
-       SUM(double3 * _sample_interval) AS navigations,
-       SUM(double2 * _sample_interval) AS activated
+SELECT blob2 AS placement, blob1 AS link_type,
+       SUM(double4 * _sample_interval) AS direct_clicks,
+       SUM(double3 * _sample_interval) AS legacy_navigations,
+       SUM(double2 * _sample_interval) AS legacy_gestures
 FROM setupviz_clicks
 WHERE blob1 IN ('item', 'cart') AND timestamp >= NOW() - INTERVAL '7' DAY
-GROUP BY placement
-ORDER BY navigations DESC
+GROUP BY placement, link_type
+ORDER BY direct_clicks DESC
 FORMAT JSON
 ```
 
-Check orders and commissions in Amazon Associates by tracking ID over the same dates. Several placements share a tracking ID. The homepage and builder use the builder ID, shared lists use the share ID, and fit, product and comparison links use the gear ID. Multi-item shopping lists use the cart ID.
+Check [Amazon's reports](https://affiliate-program.amazon.com/home/reports) by tracking ID for orders, shipments and earnings. The homepage and builder use the builder ID, shared lists use the share ID, and fit, product, guide and comparison links use the gear ID. Multi-item shopping lists use the cart ID. A browser click cannot establish commission eligibility.
+
+For release checks, run `npm run build`, `node --test scripts/tests/*.test.mjs` and `node scripts/verify/shopping.mjs` inside `web`. Browser checks intercept all outgoing shopping requests locally. Use the signed-in [Amazon Link Checker](https://affiliate-program.amazon.com/home/tools/linkchecker) when changing a link format or tracking ID. It verifies tagging only. Avoid bulk visits and self-purchases.
+
+When a listing lacks a current offer or its exact variant needs checking, set `checkAvailability: true` on the catalog entry. It stays available for layouts, comparison and individual checks. Shopping lists require an explicit selection for that item. Clear the flag after verifying the same ASIN and variant have a purchasable offer. Never silently substitute a different model.
 
 ## Before enabling Amazon pricing
 
@@ -77,7 +83,7 @@ functional checks still run and retain their original failure criteria.
 The code for step counts, "will it fit" pages, Save image, link previews, short links and the setups gallery is on the `growth-phase1` branch. Everything works without new Cloudflare services except short links and the gallery, which stay off (long links keep working, the gallery says it opens soon) until step 3.
 
 1. **Search Console.** Add `setupviz.com` as a Domain property in Google Search Console, verify it with the DNS TXT record (Cloudflare DNS), and submit `https://setupviz.com/sitemap.xml`. Do the same in Bing Webmaster Tools (it can import from Search Console). The sitemap now lists the 110 gear pages, 145 fit pages and the gallery.
-2. **Analytics Engine.** In Workers & Pages > setupviz > Settings > Bindings, add an Analytics Engine binding named `CLICKS` (dataset e.g. `setupviz_clicks`). It stores Amazon clicks from /go and the step counts from /e: `setup_changed`, `share_link`, `save_image`, `try_click`, `short_link`, `publish`, `vote`. Query them in the Analytics Engine SQL API, e.g. `SELECT blob2 AS step, SUM(_sample_interval) AS n FROM setupviz_clicks WHERE blob1 = 'event' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY step`.
+2. **Analytics Engine.** In Workers & Pages > setupviz > Settings > Bindings, add an Analytics Engine binding named `CLICKS` (dataset e.g. `setupviz_clicks`). It stores direct-link counts from `/e/`, older requests from `/go/` and step counts from `/e` including `setup_changed`, `share_link`, `save_image`, `try_click`, `short_link`, `publish`, `vote`. Query them in the Analytics Engine SQL API, e.g. `SELECT blob2 AS step, SUM(_sample_interval) AS n FROM setupviz_clicks WHERE blob1 = 'event' AND timestamp > NOW() - INTERVAL '7' DAY GROUP BY step`.
 3. **D1 for short links and the gallery.** Create a D1 database (Workers & Pages > D1 > Create, name `setupviz`), run `web/schema.sql` in its console, then bind it to the Worker as `DB`. Free plan limits: 5 GB storage, 100,000 writes and 5 million reads a day.
 4. **Rate limit (recommended).** Add a Rate limiting binding named `SETUPS_RATE_LIMITER` (suggested 20 requests per 60 seconds). It limits creating links, publishing and voting per network. Without it those still work, bounded only by D1's free limits.
 5. **Deploy.** `node scripts/deploy-worker.mjs` now keeps D1 bindings as well as the existing ones.

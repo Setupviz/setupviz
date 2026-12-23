@@ -1,6 +1,6 @@
 // Browser-only helpers for step counts and sharing.
 import { demoQuery } from './demo.js';
-import { cartLink } from './links.js';
+import { cartUrl, referralPath } from './affiliate.js';
 
 // Counts one step (see worker/setups.js EVENTS). No cookie or visitor id.
 export function track(name, demo){
@@ -23,14 +23,17 @@ export async function copySetupLink(button, url){
 // /data.js URL may still reach the latest Worker during a deployment.
 export function showBuyAll(button, items, from, demo){
   if (!button) return;
-  const complete = items.length && items.every(item => item.asin);
-  button.textContent = complete ? 'Buy this whole setup' : 'Use individual product links';
+  const asins = items.map(item => item.asin);
+  const href = cartUrl(asins, from);
+  button.textContent = href ? 'Review on Amazon' : 'Use individual product links';
   button.setAttribute('aria-label', button.textContent);
-  if (complete) {
-    button.href = cartLink(items.map(item => item.asin), from, demo);
+  if (href) {
+    button.href = href;
+    button.setAttribute('data-referral', referralPath(asins, from, demo));
     button.removeAttribute('aria-disabled');
   } else {
     button.removeAttribute('href');
+    button.removeAttribute('data-referral');
     button.setAttribute('aria-disabled', 'true');
   }
 }

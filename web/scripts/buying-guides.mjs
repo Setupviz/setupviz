@@ -35,7 +35,7 @@ function card(SV, row) {
     <h2>${esc(name)}</h2>
     <a class="guide-art" aria-label="Edit ${esc(label)}" href="/builder?s=${code}">${art}</a>
     <span>${pair(item.w,item.d)}${item.g ? ' · ' + item.g + ' g' : ''}</span>
-    <a class="pill price-button" href="${esc(SV.amazonLink(item.asin, 'guide'))}" aria-describedby="guidePaid" target="_blank" rel="sponsored nofollow noopener" aria-label="Amazon price for ${esc(item.name)} (opens in a new tab)">Amazon price <span aria-hidden="true">↗</span></a>
+    <a class="pill price-button" ${SV.paidLinkAttrs(item.asin, 'guide')} aria-describedby="guidePaid" aria-label="Amazon price for ${esc(item.name)} (opens in a new tab)">Amazon price <span aria-hidden="true">↗</span></a>
     <a href="/builder?s=${code}" aria-label="Edit layout with ${esc(item.name)}">Edit layout →</a>
   </section>`;
 }

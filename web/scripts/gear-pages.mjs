@@ -168,8 +168,9 @@ export function gearPages(SV) {
       const source = /^https:\/\//.test(item.dimsSource || '')
         ? `<p style="font-size:14px;color:#8F8F8F">Measurements from the <a href="${esc(item.dimsSource)}" rel="noopener" target="_blank">manufacturer's published specs</a>. Dimensions may be rounded. Confirm the exact model before buying.${item.base ? ' Stand outlines are estimates from drawings and product photos.' : ''}</p>`
         : '<p style="font-size:14px;color:#8F8F8F">Measurement source not recorded. Confirm the dimensions with the manufacturer before buying.</p>';
+      const buyLabel = item.checkAvailability ? 'Check on Amazon' : 'Amazon price';
       const buy = item.asin
-        ? `<a class="pill price-button" href="${esc(SV.amazonLink(item.asin, 'product'))}" rel="sponsored nofollow noopener" target="_blank">Amazon price <span aria-hidden="true">↗</span></a>` : '';
+        ? `<a class="pill price-button" ${SV.paidLinkAttrs(item.asin, 'product')}>${buyLabel} <span aria-hidden="true">↗</span></a>` : '';
       const others = related.get(item.id);
       // Link preview: this product on a 55 × 28 in desk with our picks for the rest, to scale.
       const desk = { w: 1400, d: 700 };

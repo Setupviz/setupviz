@@ -21,6 +21,7 @@ import { guidePages } from './buying-guides.mjs';
 import { galleryPage } from './gallery-page.mjs';
 import { bundle, runSite } from './bundle.mjs';
 import { assemblePage } from './assemble-page.mjs';
+import { isAsin } from '../src/affiliate.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2] || join(root, 'dist', 'worker.js');
@@ -61,11 +62,15 @@ const digest = body => createHash('sha256').update(body).digest('hex').slice(0, 
 const siteBundle = bundle('entry-site.js', { expose: true });
 const site = runSite(siteBundle);
 const catalog = site.SV;
+const asins = Object.values(catalog.catalog).flat().filter(catalog.forSale).map(item => item.asin);
+if (!asins.every(isAsin) || new Set(asins).size !== asins.length)
+  throw new Error('Each active product must have a valid, distinct Amazon ASIN');
 const pagesBuilt = [...gearPages(catalog), ...fitPages(catalog, site.SVImage), ...guidePages(catalog, site.SVImage), galleryPage()];
 const generated = new Map([
   ['data.js', Buffer.from(siteBundle)],
   ['desk-size.js', Buffer.from(bundle('entry-desk.js', { expose: true }))],
   ['prices.js', Buffer.from(bundle('entry-prices.js', { expose: true }))],
+  ['referrals.js', Buffer.from(bundle('pages/referrals.js'))],
   ...pagesBuilt.map((page) => [page.name, Buffer.from(page.body)]),
 ]);
 const gearUrls = pagesBuilt.map((page) => '  <url><loc>https://setupviz.com' + page.path + '</loc></url>').join('\n');
@@ -74,7 +79,7 @@ for (const name of generated.keys()) if (sources.has(name)) throw new Error(name
 // Browsers may still have individual scripts or styles cached from the last
 // release. Reuse a URL only while that dependency's content is unchanged.
 const assetUrls = new Map();
-for (const name of ['data.js', 'prices.js', 'questions.css', 'browse.css', 'product.css']) {
+for (const name of ['data.js', 'prices.js', 'referrals.js', 'questions.css', 'browse.css', 'product.css']) {
   const hash = digest(generated.get(name) || readFileSync(sources.get(name)));
   assetUrls.set('/' + name, '/' + name + '?v=' + hash);
 }
@@ -90,7 +95,9 @@ for (const name of [...sources.keys(), ...generated.keys()]) {
     const html = body.toString().replace(/(src|href)="(\/[^"]+)"/g, (match, attr, url) =>
       assetUrls.has(url) ? `${attr}="${assetUrls.get(url)}"` : match);
     const page = assemblePage(name, html, html.includes('data-shop') ? sharedStyles + shoppingStyles : sharedStyles);
-    body = Buffer.from(page.html);
+    const paid = html.includes('data-referral=') || html.includes('data-shop') || html.includes('data-compare=');
+    body = Buffer.from(paid ? page.html.replace('</body>',
+      `<script defer src="${assetUrls.get('/referrals.js')}"></script></body>`) : page.html);
     for (const [file, code] of page.files) serve(file, Buffer.from(code));
   }
   serve(name, body);
@@ -110,7 +117,6 @@ const entries = [...served].map(([name, body]) => {
 const runtime = readFileSync(join(root, 'worker/router.js'), 'utf8');
 const setupsRuntime = readFileSync(join(root, 'worker/setups.js'), 'utf8');
 
-const asins = [...new Set(Object.values(catalog.catalog).flat().filter(catalog.forSale).map(item => item.asin).filter(Boolean))];
 const priceWorker = readFileSync(join(root, 'worker/prices.js'), 'utf8');
 const source = `const F={
 ${entries.join(',\n')}

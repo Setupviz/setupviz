@@ -2,7 +2,7 @@
 // is open. Previewing a swap or removing a product can never add it to a cart.
 import { get, forSale, labels } from './products.js';
 import { FIT_WORDS } from './fit-words.js';
-import { cartLink, amazonLink } from './links.js';
+import { cartUrl, productUrl, isAsin, paidLinkAttrs, referralPath } from './affiliate.js';
 import { esc } from './html.js';
 import { track } from './client.js';
 
@@ -18,17 +18,18 @@ export function shoppingList(from, demo){
 
   function rowHtml(row){
     const { item, cat, level, dims } = row;
-    const available = forSale(item) && item.asin;
+    const available = forSale(item) && isAsin(item.asin);
     const allowed = available && level < 2;
-    const checked = allowed && (choices.has(item.id) ? choices.get(item.id) : level === 0);
+    const checked = allowed && (choices.has(item.id) ? choices.get(item.id) : level === 0 && !item.checkAvailability);
     const name = esc(item.name);
     const action = !available ? 'Unavailable' : !allowed ? 'Check fit' :
-      '<a class="shop-price" href="' + esc(amazonLink(item.asin, place, demo)) + '" ' + external +
-        ' aria-label="Amazon price for ' + name + ' (opens in a new tab)">Amazon' + arrow + '</a>';
+      '<a class="shop-price" ' + paidLinkAttrs(item.asin, place, demo) +
+        ' aria-describedby="shopPaid" aria-label="Amazon price for ' + name + ' (opens in a new tab)">Amazon' + arrow + '</a>';
     return '<li class="shop-row" data-fit="' + level + '">' +
       '<label><input type="checkbox" value="' + esc(item.id) + '"' + (checked ? ' checked' : '') + (allowed ? '' : ' disabled') + '>' +
       '<span><span class="shop-meta">' + esc(labels[cat]) + ' · <span>' + esc(FIT_WORDS[level]) + '</span></span>' +
-      '<strong>' + name + '</strong><span class="shop-meta">' + esc(dims) + (cat === 'monitor' ? ' with stand' : '') + '</span></span></label>' +
+      '<strong>' + name + '</strong><span class="shop-meta">' + esc(dims) + (cat === 'monitor' ? ' with stand' : '') + '</span>' +
+      (allowed && item.checkAvailability ? '<span class="shop-meta shop-warning">Check availability before selecting</span>' : '') + '</span></label>' +
       '<div class="shop-links">' + action + '<a href="/gear/' + esc(item.id) + '" aria-label="Specs for ' + name + '">Specs</a></div></li>';
   }
 
@@ -45,23 +46,29 @@ export function shoppingList(from, demo){
       (caution ? '<p class="shop-warning">' + esc(caution) + '</p>' : '') +
       '<p id="shopPaid">Paid links to Amazon · We may earn a commission.</p>' +
       '<ul>' + rows.map(rowHtml).join('') + '</ul>' +
-      '<div class="shop-foot"><span role="status"></span><a id="buyAll" aria-describedby="shopPaid" ' + external + '></a>' +
-      '<p>Check prices and availability on Amazon. You can also open each item separately.</p></div></div>';
+      '<div class="shop-foot"><span role="status"></span><a id="buyAll" aria-describedby="shopPaid shopHint" ' + external + '></a>' +
+      '<p id="shopHint"></p></div></div>';
     const link = dialog.querySelector('#buyAll');
     function update(){
       const selected = new Set(Array.from(dialog.querySelectorAll('input:checked:not(:disabled)'), box => box.value));
       const asins = rows.filter(r => selected.has(r.item.id)).map(r => r.item.asin);
       const count = asins.length;
       dialog.querySelector('[role="status"]').textContent = count + ' of ' + rows.length + ' selected';
+      dialog.querySelector('#shopHint').textContent = count > 1 ?
+        'Choose “Add to Cart” on Amazon to confirm. If an item is missing, open its Amazon link above.' :
+        'Check the model, price and availability on Amazon before buying.';
       if (!count) {
         link.removeAttribute('href');
+        link.removeAttribute('data-referral');
         link.setAttribute('aria-disabled', 'true');
         link.textContent = dialog.querySelector('input:enabled') ? 'Select an item to continue' : 'No items available for this layout';
         return;
       }
       link.removeAttribute('aria-disabled');
-      link.href = count === 1 ? amazonLink(asins[0], place, demo) : cartLink(asins, from + '-cart', demo);
-      link.innerHTML = (count === 1 ? 'Check price on Amazon' : 'Review ' + count + ' items in Amazon cart') + arrow;
+      const source = count === 1 ? place : from + '-cart';
+      link.href = count === 1 ? productUrl(asins[0], source) : cartUrl(asins, source);
+      link.dataset.referral = referralPath(asins, source, demo);
+      link.innerHTML = (count === 1 ? 'Check price on Amazon' : 'Review ' + count + ' items on Amazon') + arrow;
     }
     dialog.addEventListener('change', function(e){
       choices.set(e.target.value, e.target.checked);

@@ -2,12 +2,14 @@
 // Each page shows the sourced measurements in inches and centimetres and links
 // into the builder with that product already on the desk.
 import { esc } from '../src/html.js';
+import { amazonAction } from '../src/affiliate.js';
 import { productTerms } from '../src/search.js';
 import { FIT_DESKS } from './desk-sizes.mjs';
 import { browseTools } from './browse.mjs';
 import { alternatives, compareControl, compareHref, comparisonDialog, planArt } from './comparisons.mjs';
 import { guides, matchingGuide } from './guide-data.mjs';
 import { availabilityNote, referenceMonitor } from './retired-monitors.mjs';
+import { sizeAdvice } from './size-links.mjs';
 
 const SITE = 'https://setupviz.com';
 export const inch = (mm) => (mm / 25.4).toFixed(1).replace(/\.0$/, '') + ' in';
@@ -57,11 +59,13 @@ export function head(title, description, path, extra = {}) {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(alt)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="${esc(image)}">${jsonLd(extra.ld)}
+<meta name="twitter:image" content="${esc(image)}">
+<meta name="twitter:image:alt" content="${esc(alt)}">${jsonLd(extra.ld)}
 <link rel="icon" href="/favicon-rounded.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="/sv.css">
-${path.startsWith('/gear') || path.startsWith('/compare/') || /^\/fit\/.+-on-/.test(path) ? '<link rel="stylesheet" href="/product.css">' : ''}
+${path.startsWith('/gear') || path.startsWith('/compare/') || path.endsWith('-size') || /^\/fit\/.+-on-/.test(path) ? '<link rel="stylesheet" href="/product.css">' : ''}
+${path.endsWith('-size') ? '<link rel="stylesheet" href="/sizing.css">' : ''}
 ${path === '/gear' || path === '/fit' || /^\/fit\/\d+x\d+-desk$/.test(path) ? '<link rel="stylesheet" href="/browse.css">' : ''}
 <style>
 main.gear table{border-collapse:collapse;width:100%;font-size:15px}
@@ -176,7 +180,7 @@ export function gearPages(SV) {
       const source = /^https:\/\//.test(item.dimsSource || '')
         ? `<p style="font-size:14px;color:#8F8F8F">Measurements from the <a href="${esc(item.dimsSource)}" rel="noopener" target="_blank">manufacturer's published specs</a>. Dimensions may be rounded. Confirm the exact model before buying.${item.base ? ' Stand outlines are estimates from drawings and product photos.' : ''}</p>`
         : '<p style="font-size:14px;color:#8F8F8F">Measurement source not recorded. Confirm the dimensions with the manufacturer before buying.</p>';
-      const buyLabel = item.checkAvailability ? 'Check availability on Amazon' : 'Check price on Amazon';
+      const buyLabel = amazonAction(item);
       const buy = SV.forSale(item) && item.asin
         ? `<a class="pill price-button" ${SV.paidLinkAttrs(item.asin, 'product')} aria-describedby="product-paid">${buyLabel} <span aria-hidden="true">↗</span></a>` : '';
       const others = related.get(item.id) || [];
@@ -208,6 +212,7 @@ ${table}
   </table>
   ${item.tagsSource === 'editorial' ? '<p class="measure-note">Grip and hand size suggestions are our estimates.</p>' : ''}
   ${source}
+  ${sizeAdvice(cat, item, SV)}
   ${others.length ? `<h2>Compare ${esc(plural[cat].toLowerCase())}</h2>
   <ul class="matchups">${otherSizes(cat, item, others)}</ul>` : ''}
   <p><a href="/gear?category=${cat}">Browse all ${esc(plural[cat].toLowerCase())}</a></p>
@@ -220,7 +225,8 @@ ${table}
   const indexBody = head('Desk gear dimensions | SetupViz', 'Measurements for every monitor, keyboard, mouse pad and mouse in SetupViz, with links to check each one on your desk.', '/gear') + `
 <main class="legal gear catalog">
   <h1>Desk gear dimensions</h1>
-  <p>Compare two models at the same scale or try one on your desk. Monitor depth includes the stand.</p>
+  <nav data-size-links></nav>
+  <p>Or search by model to compare sizes. Monitor depth includes the stand.</p>
   <details class="guide-links" id="guides">
     <summary>Side-by-side buying guides</summary>
     <ul>${guides.map(g => `<li><a data-pair="${g.ids.join(',')}" href="/compare/${g.slug}">${esc(g.title)} →</a></li>`).join('')}</ul>

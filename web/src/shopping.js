@@ -2,7 +2,7 @@
 // is open. Previewing a swap or removing a product can never add it to a cart.
 import { get, forSale, labels } from './products.js';
 import { FIT_WORDS } from './fit-words.js';
-import { cartUrl, productUrl, isAsin, paidLinkAttrs, referralPath } from './affiliate.js';
+import { cartUrl, productUrl, isAsin, paidLinkAttrs, referralPath, amazonAction } from './affiliate.js';
 import { esc } from './html.js';
 import { track } from './client.js';
 import { watchPaidLinks } from './referrals.js';
@@ -26,12 +26,13 @@ export function shoppingList(from, demo){
     const name = esc(item.name);
     const action = !available ? 'Unavailable' : !allowed ? 'Check fit' :
       '<a class="shop-price" ' + paidLinkAttrs(item.asin, place, demo) +
-        ' aria-describedby="shopPaid" aria-label="Amazon price for ' + name + ' (opens in a new tab)">Amazon' + arrow + '</a>';
+        ' aria-describedby="shopPaid" aria-label="' + amazonAction(item) + ' for ' + name + ' (opens in a new tab)">Amazon' + arrow + '</a>';
+    const warning = item.checkAvailability === 'offers' ? 'Check seller and condition before selecting' : 'Check availability before selecting';
     return '<li class="shop-row" data-fit="' + level + '">' +
       '<label><input type="checkbox" value="' + esc(item.id) + '"' + (checked ? ' checked' : '') + (allowed ? '' : ' disabled') + '>' +
       '<span><span class="shop-meta">' + esc(labels[cat]) + ' · <span>' + esc(FIT_WORDS[level]) + '</span></span>' +
       '<strong>' + name + '</strong><span class="shop-meta">' + esc(dims) + (cat === 'monitor' ? ' with stand' : '') + '</span>' +
-      (allowed && item.checkAvailability ? '<span class="shop-meta shop-warning">Check availability before selecting</span>' : '') + '</span></label>' +
+      (allowed && item.checkAvailability ? '<span class="shop-meta shop-warning">' + warning + '</span>' : '') + '</span></label>' +
       '<div class="shop-links">' + action + '<a href="/gear/' + esc(item.id) + '" aria-label="Specs for ' + name + '">Specs</a></div></li>';
   }
 
@@ -53,7 +54,8 @@ export function shoppingList(from, demo){
     const link = dialog.querySelector('#buyAll');
     function update(){
       const selected = new Set(Array.from(dialog.querySelectorAll('input:checked:not(:disabled)'), box => box.value));
-      const asins = rows.filter(r => selected.has(r.item.id)).map(r => r.item.asin);
+      const items = rows.filter(r => selected.has(r.item.id)).map(r => r.item);
+      const asins = items.map(item => item.asin);
       const count = asins.length;
       dialog.querySelector('[role="status"]').textContent = count + ' of ' + rows.length + ' selected';
       dialog.querySelector('#shopHint').textContent = count > 1 ?
@@ -70,7 +72,7 @@ export function shoppingList(from, demo){
       const source = count === 1 ? place : from + '-cart';
       link.href = count === 1 ? productUrl(asins[0], source) : cartUrl(asins, source);
       link.dataset.referral = referralPath(asins, source, demo);
-      link.innerHTML = (count === 1 ? 'Check price on Amazon' : 'Review ' + count + ' items on Amazon') + arrow;
+      link.innerHTML = (count === 1 ? amazonAction(items[0]) : 'Review ' + count + ' items on Amazon') + arrow;
     }
     dialog.addEventListener('change', function(e){
       choices.set(e.target.value, e.target.checked);

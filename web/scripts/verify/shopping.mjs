@@ -8,7 +8,11 @@ import { examples } from '../../src/examples.js';
 
 await buildWorker();
 const events = [];
-const server = await serveWorker(4342, { CLICKS: { writeDataPoint: p => events.push(p.blobs) } });
+const referrals = [];
+const server = await serveWorker(4342, { CLICKS: { writeDataPoint: p => {
+  events.push(p.blobs);
+  if (p.blobs[0] !== 'event') referrals.push(p.doubles);
+} } });
 const origin = 'http://127.0.0.1:4342';
 // A native background tab can start loading before a request handler sees
 // it. Send non-local traffic to the test server, which never forwards it.
@@ -43,6 +47,69 @@ async function checkScreen(page) {
     .filter(v => ['serious', 'critical'].includes(v.impact))
     .map(v => [v.id, v.nodes.map(n => n.target).slice(0, 4)]));
   assert.deepEqual(failures, []);
+}
+
+async function sizing(page) {
+  await page.goto(origin + '/home');
+  await page.click('.size-links a[href="/mouse-pad-size"]');
+  const paid = page.locator('#size-choices .price-button:visible');
+  const fields = page.locator('.size-inputs input');
+  const lead = page.locator('[data-match="first"] h2');
+  assert.equal(await lead.innerText(), 'SteelSeries QcK Medium');
+  await checkPaid(paid.first(), ['B000UEZ36W'], 'size-pad', 'setupvizgear-20');
+  await checkScreen(page);
+  await page.click('[data-unit="cm"]');
+  await fields.first().fill('25,0');
+  await fields.last().fill('21');
+  assert.equal(await paid.count(), 1);
+  await checkPaid(paid.first(), ['B000UEZ37G'], 'size-pad', 'setupvizgear-20');
+  await page.click('[data-unit="in"]');
+  await page.click('[data-unit="cm"]');
+  assert.equal(await fields.first().inputValue(), '25');
+  await page.click('.size-copy');
+  const shared = await page.evaluate(() => window.copied);
+  assert.equal(shared, origin + '/mouse-pad-size#mm=250,210&unit=cm');
+  await fields.first().fill('24.9999');
+  assert.equal(await paid.count(), 0);
+  assert.match(await page.locator('.size-summary').innerText(), /None of these/);
+  await checkScreen(page);
+  await fields.first().fill('not a size');
+  assert.ok(await page.locator('#size-error').isVisible());
+  assert.equal(await paid.count(), 0);
+  assert.ok(await page.locator('.size-copy').isHidden());
+  await page.goto(origin + '/gear');
+  await page.goto(shared);
+  assert.equal(await fields.first().inputValue(), '25');
+  assert.equal(await lead.innerText(), 'SteelSeries QcK Small');
+  await page.goto(origin + '/mouse-pad-size#mm=-1,210&unit=cm');
+  assert.equal(await lead.innerText(), 'SteelSeries QcK Medium');
+  await page.goto(origin + '/gear');
+  await page.click('.size-links a[href="/keyboard-size"]');
+  await checkPaid(paid.first(), ['B0BT4DP7SC'], 'size-keyboard', 'setupvizgear-20');
+  await page.click('[data-preset="2"]');
+  assert.equal(await paid.count(), 3);
+  await checkPaid(paid.first(), ['B003ELVLKU'], 'size-keyboard', 'setupvizgear-20');
+  await checkScreen(page);
+  await fields.last().fill('33');
+  assert.equal(await paid.count(), 0);
+  assert.match(await page.locator('#size-error').innerText(), /smaller/);
+  await page.goto(origin + '/mouse-size');
+  await checkPaid(paid.first(), [SV.get('mouse','mxm3s').asin], 'size-mouse', 'setupvizgear-20');
+  await checkPaid(paid.last(), ['B09NQNWT76'], 'size-mouse', 'setupvizgear-20');
+  assert.match(await paid.last().innerText(), /See offers on Amazon/);
+  // Use real keyboard changes. selectOption dispatches synthetic events
+  // which must not be counted as engagement.
+  await page.selectOption('#hand-size', 'large');
+  assert.equal(await page.locator('[data-edited]').count(), 0);
+  await page.locator('#hand-size').press('u'); // Under 17 cm
+  await page.locator('#mouse-use').press('g'); // Gaming
+  assert.equal(await page.locator('[data-edited]').count(), 1);
+  assert.equal(await paid.count(), 2);
+  await checkPaid(paid.first(), [SV.get('mouse','g203').asin], 'size-mouse', 'setupvizgear-20');
+  await checkPaid(paid.last(), ['B07CMS5Q6P'], 'size-mouse', 'setupvizgear-20');
+  await page.click('.size-copy');
+  assert.equal(await page.evaluate(() => window.copied), origin + '/mouse-size');
+  await checkScreen(page);
 }
 
 async function compare(page) {
@@ -152,6 +219,19 @@ async function shop(page) {
   // Exercise the opt-in state without depending on live stock or any
   // particular item staying flagged after a future inventory check.
   const roomy = { w: 1600, d: 800 };
+  const offer = { ...examples.work.pick, mouse: 'm650' };
+  await page.goto(origin + '/share?s=' + SV.encode({ desk: roomy, pick: offer, pos: SV.layout(roomy, offer) }, {}));
+  await open();
+  const seller = dialog.locator('input[value=m650]');
+  assert.ok(await seller.isEnabled());
+  assert.equal(await seller.isChecked(), false);
+  assert.ok(!(await cart.getAttribute('href')).includes('B09NQNWT76'));
+  await seller.check();
+  for (const box of await dialog.locator('input:not([value=m650])').all()) await box.uncheck();
+  await checkPaid(cart, ['B09NQNWT76'], 'share-list', 'setupvizshare-20');
+  assert.match(await cart.innerText(), /See offers on Amazon/);
+  await close();
+
   const picks = { ...examples.work.pick, monitor: 'msimpg272qrfx36', mouse: 'beastxpro' };
   const code = SV.encode({ desk: roomy, pick: picks, pos: SV.layout(roomy, picks) }, {});
   await page.goto(origin + '/share?s=' + code);
@@ -199,6 +279,11 @@ async function handoff() {
   const product = page.locator('a.price-button');
   await checkPaid(product, ['B07CMS5Q6P'], 'product', 'setupvizgear-20');
   await activate(product, true);
+  await page.goto(origin + '/mouse-pad-size');
+  await page.click('[data-preset="0"]');
+  const pad = page.locator('#size-choices .price-button:visible');
+  await activate(pad);
+  await activate(pad, true);
   await page.goto(origin + '/home');
   await page.locator('[data-shop]').first().click();
   await activate(page.locator('#buyAll'));
@@ -207,8 +292,10 @@ async function handoff() {
   await activate(page.locator('.shop-price').first());
   await context.close();
   const refs = events.filter(([kind]) => kind !== 'event');
-  assert.deepEqual(refs, [['item', 'product', 'B07CMS5Q6P'], ['cart', 'home-cart',
+  assert.deepEqual(refs, [['item', 'product', 'B07CMS5Q6P'],
+    ['item', 'size-pad', 'B000UEZ37G'], ['item', 'size-pad', 'B000UEZ37G'], ['cart', 'home-cart',
     ['monitor','keyboard','mouse','pad'].map(c => SV.get(c, examples.everyday.pick[c]).asin).join(',')]]);
+  assert.deepEqual(referrals, [[1,0,0,1,1,0], [1,0,0,1,1,1], [1,0,0,1,0,1], [4,0,0,1,1,0]]);
   console.log('PASS direct item and cart handoff, click counts and blocked analytics');
 }
 
@@ -227,17 +314,20 @@ try {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.copied = text; } } });
     });
+    await sizing(page);
     await compare(page);
     await shop(page);
     await page.goto(origin + '/compare/logitech-mx-keys-s-vs-mx-keys-mini');
     await checkScreen(page);
     assert.deepEqual(errors, []);
-    console.log('PASS comparisons, examples, selected items and accessibility @' + width);
+    console.log('PASS size guides, comparisons, examples, selected items and accessibility @' + width);
     await page.close();
   }
   for (const step of ['shop_home', 'shop_builder', 'shop_share', 'compare_open', 'example_work', 'example_gaming', 'example_compact'])
     assert.ok(events.some(([kind,name]) => kind === 'event' && name === step), step);
   assert.ok(events.every(b => b[0] === 'event'));
+  for (const step of ['size_view_pad','size_edit_pad','size_copy_pad','size_edit_keyboard','size_edit_mouse','size_copy_mouse'])
+    assert.ok(events.some(b => b[1] === step && b.length === 2), step);
   await handoff();
 } finally {
   await browser.close();

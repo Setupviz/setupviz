@@ -2,9 +2,9 @@
 // filtered catalog. Only IDs from the built page are ever accepted.
 import { rows } from './browse.js';
 import { esc } from '../html.js';
-import { paidLinkAttrs } from '../affiliate.js';
+import { paidLinkAttrs, amazonAction } from '../affiliate.js';
 import { watchPaidLinks } from '../referrals.js';
-import { track, copySetupLink } from '../client.js';
+import { countAction, copyLink } from '../actions.js';
 
 watchPaidLinks();
 const items = new Map();
@@ -72,9 +72,10 @@ function draw(){
     (a.g && b.g ? fact('Weight', s => s.g + ' g') : '') + (a.type && b.type ? fact('Type', s => s.type) : '');
   dialog.querySelector('.compare-actions').innerHTML = current.map(item => {
     const name = esc(item.name);
+    const action = amazonAction(item, true);
     return '<div>' + (item.asin ?
-      '<a class="compare-price" ' + paidLinkAttrs(item.asin, 'compare') + ' aria-describedby="comparePaid" aria-label="Amazon price for ' +
-      name + ' (opens in a new tab)">Amazon price <span aria-hidden="true">↗</span></a>' : '') +
+      '<a class="compare-price" ' + paidLinkAttrs(item.asin, 'compare') + ' aria-describedby="comparePaid" aria-label="' + action + ' for ' +
+      name + ' (opens in a new tab)">' + action + ' <span aria-hidden="true">↗</span></a>' : '') +
       '<a aria-label="Try on desk, ' + name + '" href="' + item.tryUrl + '">Try on desk</a>' +
       '<a aria-label="Specs for ' + name + '" href="/gear/' + item.id + '">Specs</a></div>';
   }).join('');
@@ -131,7 +132,7 @@ for (const row of rows) {
     setPair(item, items.get(item.against), true);
     button.focus({ preventScroll: true });
     dialog.showModal();
-    track('compare_open');
+    countAction('compare_open');
   });
 }
 selects.forEach((select, i) => select.addEventListener('change', () => {
@@ -144,7 +145,7 @@ copy.addEventListener('click', () => {
   const url = new URL('/gear', location.origin);
   url.searchParams.set('category', current[0].cat);
   url.searchParams.set('compare', current.map(s => s.id).join(','));
-  copySetupLink(copy, url.href);
+  copyLink(copy, url.href);
 });
 document.getElementById('closeCompare').addEventListener('click', close);
 dialog.addEventListener('click', e => { if (e.target === dialog) close(); });

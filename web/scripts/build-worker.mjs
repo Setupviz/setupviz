@@ -16,6 +16,8 @@ import { createHash } from 'node:crypto';
 import { dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gearPages } from './gear-pages.mjs';
+import { sizePages } from './size-pages.mjs';
+import { sizeLinks } from './size-links.mjs';
 import { fitPages } from './fit-pages.mjs';
 import { guidePages } from './buying-guides.mjs';
 import { galleryPage } from './gallery-page.mjs';
@@ -54,6 +56,7 @@ const mime = {
 
 const sharedStyles = readFileSync(sources.get('sv.css'), 'utf8');
 const shoppingStyles = readFileSync(sources.get('shopping.css'), 'utf8');
+const sizeLinkStyles = readFileSync(sources.get('size-links.css'), 'utf8');
 const digest = body => createHash('sha256').update(body).digest('hex').slice(0, 24);
 
 // The shared code in src/, bundled. Keep /desk-size.js for cached desk pages.
@@ -65,7 +68,7 @@ const catalog = site.SV;
 const asins = Object.values(catalog.catalog).flat().filter(catalog.forSale).map(item => item.asin);
 if (!asins.every(isAsin) || new Set(asins).size !== asins.length)
   throw new Error('Each active product must have a valid, distinct Amazon ASIN');
-const pagesBuilt = [...gearPages(catalog), ...fitPages(catalog, site.SVImage), ...guidePages(catalog, site.SVImage), galleryPage()];
+const pagesBuilt = [...gearPages(catalog), ...sizePages(catalog), ...fitPages(catalog, site.SVImage), ...guidePages(catalog, site.SVImage), galleryPage()];
 const generated = new Map([
   ['data.js', Buffer.from(siteBundle)],
   ['desk-size.js', Buffer.from(bundle('entry-desk.js', { expose: true }))],
@@ -79,7 +82,7 @@ for (const name of generated.keys()) if (sources.has(name)) throw new Error(name
 // Browsers may still have individual scripts or styles cached from the last
 // release. Reuse a URL only while that dependency's content is unchanged.
 const assetUrls = new Map();
-for (const name of ['data.js', 'prices.js', 'referrals.js', 'questions.css', 'browse.css', 'product.css']) {
+for (const name of ['data.js', 'prices.js', 'referrals.js', 'questions.css', 'browse.css', 'product.css', 'sizing.css']) {
   const hash = digest(generated.get(name) || readFileSync(sources.get(name)));
   assetUrls.set('/' + name, '/' + name + '?v=' + hash);
 }
@@ -94,7 +97,9 @@ for (const name of [...sources.keys(), ...generated.keys()]) {
   if (name.endsWith('.html')) {
     const html = body.toString().replace(/(src|href)="(\/[^"]+)"/g, (match, attr, url) =>
       assetUrls.has(url) ? `${attr}="${assetUrls.get(url)}"` : match);
-    const page = assemblePage(name, html, html.includes('data-shop') ? sharedStyles + shoppingStyles : sharedStyles);
+    const hasSizerLinks = html.includes('<nav data-size-links></nav>');
+    const styles = sharedStyles + (html.includes('data-shop') ? shoppingStyles : '') + (hasSizerLinks ? sizeLinkStyles : '');
+    const page = assemblePage(name, hasSizerLinks ? html.replace('<nav data-size-links></nav>', sizeLinks()) : html, styles);
     // Interactive pages register the listener with their existing script,
     // after first paint. Only static articles need a separate script.
     body = Buffer.from(html.includes('data-referral=') ? page.html.replace('</body>',

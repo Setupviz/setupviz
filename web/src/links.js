@@ -1,7 +1,7 @@
 // Paid links and the measurement-source note shown with each product.
 import { forSale } from './products.js';
 import { esc } from './html.js';
-import { productUrl, cartUrl, paidLinkAttrs, isAsin } from './affiliate.js';
+import { productUrl, cartUrl, paidLinkAttrs, isAsin, amazonAction } from './affiliate.js';
 
 // Cached shopping scripts read these two names from the links.js registry.
 export const amazonLink = productUrl;
@@ -18,6 +18,6 @@ export function measurementInfo(item){
 }
 export function buyLine(item, from, demo){
   if (!forSale(item) || !isAsin(item.asin)) return '<p class="unavail">Not currently available</p>';
-  const label = item.checkAvailability ? 'Check availability on Amazon' : 'Check price on Amazon';
+  const label = amazonAction(item);
   return '<a class="amz" ' + paidLinkAttrs(item.asin, from || 'builder', demo) + ' aria-label="' + label + ' for ' + esc(item.name) + ' (opens in a new tab)">' + label + ' <span aria-hidden="true">↗</span></a><p class="paid">Paid link · We may earn a commission.</p>';
 }

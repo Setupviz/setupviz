@@ -12,6 +12,9 @@
 // Counted from the page. Short links, publishing and votes are counted where they're stored.
 const EVENTS = ['setup_changed', 'share_link', 'save_image', 'try_click',
   'shop_home', 'shop_builder', 'shop_share', 'compare_open',
+  'size_view_pad', 'size_view_keyboard', 'size_view_mouse',
+  'size_edit_pad', 'size_edit_keyboard', 'size_edit_mouse',
+  'size_copy_pad', 'size_copy_keyboard', 'size_copy_mouse',
   'example_everyday', 'example_work', 'example_gaming', 'example_compact'];
 const DEMO_EVENTS = ['demo_open', 'demo_return_edit'];
 const ID_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
@@ -281,7 +284,10 @@ async function setupsRoute(request, url, env, ctx) {
   const path = url.pathname;
   // /preview/<page> shows a page as the site does, so the rendered pages render there too.
   const page = path.replace(/^\/preview(?=\/)/, '');
-  if (path === '/e' && request.method === 'POST') return countEvent(url, env);
+  if (path === '/e' && request.method === 'POST') {
+    if (!sameOrigin(request, url)) return new Response(null, { status: 403, headers: SEC });
+    return countEvent(url, env);
+  }
   if (path === '/og/setup.png') return ogImage(request, url, ctx);
   if (page === '/share' && request.method !== 'POST') return url.searchParams.has('s') ? sharePage(request, url) : null;
   if (page === '/setups/') { url.pathname = path.slice(0, -1); return secure(Response.redirect(url, 301)); }

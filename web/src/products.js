@@ -1,6 +1,7 @@
 // Looking products up, and the words used for categories and answers.
 import { catalog, idAlias, preferences, padOrder } from './catalog.js';
 import { readStored } from './storage.js';
+import { readAnswers } from './answers.js';
 
 export const cats = ['monitor', 'keyboard', 'pad', 'mouse'];
 export const padLabels = { cloth: 'Cloth', mat: 'Cloth desk mat', glass: 'Glass' };
@@ -35,8 +36,7 @@ export function preferenceIds(cat){
   return ids;
 }
 export function answers(){
-  function read(k){ return readStored(k) || ''; }
-  return { grip: read('sv-grip'), hand: read('sv-hand'), use: read('sv-use') };
+  return readAnswers(function(key){ return readStored('sv-' + key); });
 }
 export function answerText(a){
   var parts = [gripWords[a.grip], handWords[a.hand], useWords[a.use]].filter(Boolean);

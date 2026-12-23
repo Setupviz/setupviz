@@ -52,8 +52,8 @@ const mime = {
 
 const sharedStyles = readFileSync(sources.get('sv.css'), 'utf8');
 
-// The shared code in src/, bundled: /data.js for the site's pages, /desk-size.js for the desk
-// page and /prices.js for the pages with prices. The site bundle also runs in the Worker and
+// The shared code in src/, bundled. Keep /desk-size.js for cached desk pages.
+// The price widget loads separately. The site bundle also runs in the Worker and
 // here to generate pages.
 const siteBundle = bundle('entry-site.js', { expose: true });
 const site = runSite(siteBundle);

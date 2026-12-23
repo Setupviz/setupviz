@@ -38,8 +38,8 @@ checks['a swap offered during a touch preview does not add the previewed product
   await page.locator('#desk .piece-monitor svg').waitFor();
   const token = await page.evaluate(() => {
     localStorage.clear();
-    const desk = { w: 1200, d: 600 };
-    return SV.encode({ desk, pick: { keyboard: 'tkl' }, pos: { keyboard: { x: 1100, y: 300 } } }, {});
+    const desk = { w: 400, d: 600 };
+    return SV.encode({ desk, pick: { keyboard: 'full' }, pos: { keyboard: { x: 30, y: 300 } } }, {});
   });
   await page.goto(origin + '/builder?s=' + token);
   await page.locator('#vList [data-swap-cat]').waitFor();
@@ -165,6 +165,136 @@ checks['the price widget ignores a malformed /api/prices response'] = async (pag
   const good = await shown({ asOf: now, prices: { [asin]: 19999 } });
   assert.equal(good.length, 1);
   assert.match(good[0], /^\$199\.99 on Amazon/);
+};
+
+// Undo the exact resize or move, including after following a link, without
+// putting previews or display-unit changes in the edit stack.
+checks['moves, resizes and removals undo to the exact previous share link'] = async (page) => {
+  await page.goto(origin + '/builder');
+  const piece = page.locator('#desk .piece-keyboard');
+  await piece.waitFor();
+  const link = () => page.getAttribute('#navShare', 'href');
+  const start = await link();
+  assert.equal(await page.isDisabled('#undo'), true);
+  await piece.press('ArrowLeft');
+  const moved = await link();
+  assert.notEqual(moved, start);
+  await page.keyboard.press('Meta+z');
+  assert.equal(await link(), start);
+  await page.keyboard.press('Control+Shift+z');
+  assert.equal(await link(), moved);
+  await page.click('#units [data-unit="cm"]');
+  await page.fill('#deskW', '120');
+  await page.press('#deskW', 'Enter');
+  const resized = await link();
+  assert.notEqual(resized, moved);
+  await page.click('.slot[data-id=keyboard] [data-act=remove]');
+  await page.click('#undo');
+  assert.equal(await link(), resized);
+  await page.click('#undo');
+  assert.equal(await link(), moved);
+  assert.equal(await page.inputValue('#deskW'), '140');
+  await page.click('#redo');
+  assert.equal(await link(), resized);
+  await piece.press('ArrowUp');
+  assert.equal(await page.isDisabled('#redo'), true);
+  const last = await link();
+  await page.reload();
+  await piece.waitFor();
+  assert.equal(await link(), last);
+};
+
+checks['touch trial desk keeps measurements, gear and preferences separate'] = async (page) => {
+  await page.goto(origin + '/builder');
+  const snapshot = () => page.evaluate(() => ['sv-desk','sv-setup','sv-shared','sv-hand','sv-grip','sv-unit','sv-use'].map(k => localStorage.getItem(k)));
+  await page.locator('#desk .piece-keyboard').press('ArrowRight');
+  const mine = await snapshot();
+  await page.goto(origin + '/desk');
+  await page.click('[data-which=buy]');
+  await page.click('[data-unit=cm]');
+  await page.fill('#w', '0');
+  await page.click('[data-next].btn-primary');
+  assert.equal(new URL(page.url()).pathname, '/desk');
+  assert.equal(await page.getAttribute('#w', 'aria-invalid'), 'true');
+  await page.fill('#w', '135,5');
+  await page.fill('#d', '73');
+  await page.click('[data-next].btn-ghost');
+  await page.check('[value=small]');
+  await page.click('footer .btn-primary');
+  await page.check('[value=claw]');
+  await page.click('#skip');
+  await page.check('[value=work]');
+  await page.click('footer .btn-primary');
+  await page.locator('#desk .piece-monitor svg').waitFor();
+  assert.equal(await page.inputValue('#deskW'), '135.5');
+  assert.equal(await page.inputValue('#deskD'), '73');
+  assert.match(await page.innerText('#answers'), /small hands · work/);
+  await page.click('.jumps [href="#parts"]');
+  await page.click('.jumps [href="#drawing"]');
+  await page.locator('#desk .piece-mouse').press('ArrowLeft');
+  const trialLink = await page.getAttribute('#navShare', 'href');
+  await page.reload();
+  await page.locator('#desk .piece-monitor svg').waitFor();
+  assert.equal(await page.getAttribute('#navShare', 'href'), trialLink);
+  await page.click('#planNote a');
+  await page.locator('#desk .piece-monitor svg').waitFor();
+  assert.equal(await page.inputValue('#deskW'), '55.1');
+  assert.deepEqual(await snapshot(), mine);
+};
+
+checks['editing an unreadable share link never replaces the saved desk or gear'] = async (page) => {
+  const ready = () => page.locator('#desk .piece-monitor svg').waitFor();
+  const link = () => page.getAttribute('#navShare', 'href');
+  await page.goto(origin + '/builder');
+  await ready();
+  await page.fill('#deskW', '60');
+  await page.press('#deskW', 'Enter');
+  await page.locator('#desk .piece-keyboard').press('ArrowRight');
+  const mine = await link();
+  await page.goto(origin + '/builder?s=broken');
+  await ready();
+  assert.match(await page.innerText('#planNote'), /example desk/);
+  await page.locator('#desk .piece-keyboard').press('ArrowLeft');
+  const example = await link();
+  assert.notEqual(example, mine);
+  await page.reload();
+  await ready();
+  assert.equal(await link(), example);
+  await page.click('#planNote a');
+  await ready();
+  assert.equal(await link(), mine);
+};
+
+checks['incomplete stored gear falls back to working picks on the saved desk'] = async (page) => {
+  await page.goto(origin + '/desk');
+  await page.evaluate(() => {
+    localStorage.setItem('sv-desk', '{"w":1524,"d":762}');
+    localStorage.setItem('sv-setup', '{"sig":"1524|762|||","pick":{"keyboard":"tkl"},"pos":{}}');
+  });
+  await page.goto(origin + '/builder');
+  await page.locator('#desk .piece-keyboard').waitFor();
+  assert.equal(await page.inputValue('#deskW'), '60');
+  assert.ok(await page.isHidden('#setupError'));
+  await page.goto(origin + '/share');
+  assert.match(await page.innerText('#deskLine'), /60 × 30 in/);
+  assert.ok(await page.locator('#items .item').count() > 0);
+};
+
+checks['a late publish response cannot mark a different layout as published'] = async (page) => {
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/setups', route => route.fulfill({ json: { id: 'abcdefgh', url: origin + '/s/abcdefgh' } }));
+  await page.route('**/api/setups/abcdefgh/publish', async route => {
+    await hold;
+    await route.fulfill({ json: { id: 'abcdefgh' } });
+  });
+  await page.goto(origin + '/builder');
+  await page.locator('#desk .piece-monitor svg').waitFor();
+  await page.click('#publishBtn');
+  await page.locator('#desk .piece-mouse').press('ArrowLeft');
+  release();
+  await page.waitForFunction(() => !document.getElementById('publishBtn').disabled);
+  assert.equal(await page.textContent('#publishNote'), '');
 };
 
 try {

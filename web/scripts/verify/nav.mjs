@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import { buildWorker, serveWorker } from './serve.mjs';
 
 const PORT = 4313;
-const PAGES = ['/', '/builder'];
+const PAGES = ['/', '/builder', '/gear', '/fit/48x24-desk'];
 
 function rowScript() {
   const nav = document.querySelector('nav');
@@ -35,13 +35,26 @@ await buildWorker();
 const server = await serveWorker(PORT);
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome', headless: true });
 let pass = true;
-for (const path of PAGES) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+for (const width of [320, 390, 1280]) for (const path of PAGES) {
+  const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: width === 320 });
   await page.goto(`http://127.0.0.1:${PORT}${path}`, { waitUntil: 'load' });
   const info = await page.evaluate(rowScript);
-  const ok = info.sameTop && info.oneRow && info.fits;
+  const menu = page.getByRole('button', { name: 'More pages' });
+  const compact = width < 540;
+  if (compact) await menu.click();
+  const links = page.locator('.sv-nav a:visible');
+  const accessible = await links.count() === 8 && (await menu.isVisible()) === compact;
+  if (compact) {
+    await page.keyboard.press('Escape');
+    await page.locator('#sv-sections').waitFor({ state: 'hidden' });
+    await menu.click();
+    await page.locator('#sv-sections a[href$="#checks"]').click();
+    await page.locator('#checks').waitFor();
+  }
+  const closed = !compact || (new URL(page.url()).hash === '#checks' && await page.isHidden('#sv-sections'));
+  const ok = info.sameTop && info.oneRow && info.fits && accessible && closed;
   if (!ok) pass = false;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${path} @390 nav ${info.navHeight}px row ${info.row}px tops ${info.tops.join(',')} [${info.labels.join(' | ')}]`);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${path} @${width} nav ${info.navHeight}px row ${info.row}px [${info.labels.join(' | ')}] links=${accessible} closed=${closed}`);
   await page.close();
 }
 await browser.close();

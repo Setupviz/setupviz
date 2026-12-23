@@ -39,10 +39,28 @@ const state = await page.evaluate(() => {
   };
 });
 const pass = !state.skel && state.slots === 0 && state.deskBusy === null && state.itemsBusy === null
-  && state.error && state.shareDisabled && state.resetDisabled && state.barEmpty;
+  && state.error && state.shareDisabled && state.resetDisabled && state.barEmpty && !errors.length;
 console.log(`${pass ? 'PASS' : 'FAIL'} ${asset} aborted skel=${state.skel} slots=${state.slots} desk-busy=${state.deskBusy} items-busy=${state.itemsBusy} error=${state.error} role=${state.role} share-disabled=${state.shareDisabled} reset-disabled=${state.resetDisabled} bar-empty=${state.barEmpty} errors=${errors.length}`);
 allPassed &&= pass;
 await page.close();
+}
+for (const [path, asset, selector] of [
+  ['/home', 'data.js', '.story [role="alert"]'],
+  ['/share', 'data.js', 'main [role="alert"]'],
+  ['/share', 'prices.js', '#items .item'],
+  ['/builder', 'prices.js', '#items .slot .name'],
+]) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.route(`**/${asset}`, route => route.abort());
+  await page.goto(`http://127.0.0.1:${PORT}${path}`);
+  await page.locator(selector).first().waitFor();
+  const expected = asset === 'data.js' ? 1 : 4;
+  const ok = !errors.length && (await page.locator(selector).count()) === expected;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${path} without ${asset}, errors ${errors.length}`);
+  allPassed &&= ok;
+  await page.close();
 }
 await browser.close();
 server.close();

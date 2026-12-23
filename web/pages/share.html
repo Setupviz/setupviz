@@ -32,10 +32,8 @@ a{color:#EDEDED;text-decoration:none}a:hover{color:#FFFFFF}
 .left > .muted:first-child{min-height:24px}
 .fallback{margin:0;padding:10px 16px;border-radius:8px;background:#141414;border:1px solid rgba(255,255,255,0.1);font-size:13px;line-height:18px;color:#CFCFCF}
 .p{position:absolute;box-sizing:border-box}
-.p-keyboard{border-radius:8px;background-color:#262626;background-image:linear-gradient(90deg,#171717 1px,transparent 1px),linear-gradient(#171717 1px,transparent 1px);background-size:12px 12px;border:1px solid rgba(255,255,255,0.18)}
 .p-pad{border-radius:12px;background:#161616;border:1px solid rgba(255,255,255,0.12)}
 .p-pad.glass{background:linear-gradient(135deg,#222222 0%,#181818 55%,#202020 100%);border-color:rgba(255,255,255,0.26)}
-.p-mouse{border-radius:40% 40% 45% 45%;background:#EDEDED}
 h1{margin:0 0 8px;font-size:34px;line-height:1.1;font-weight:400;letter-spacing:-0.03em;min-height:2.2em}
 #items{min-height:590px} /* four parts, each with a price link and the paid line, held until data.js fills them */
 .item{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:#1C1C1C;border:0}
@@ -56,20 +54,12 @@ a.btn[aria-disabled="true"]{opacity:.4;pointer-events:none}
 </style>
 </head>
 <body>
-<nav class="sv-nav" aria-label="Main"><div class="sv-nav-in">
-  <a href="/home" class="sv-brand"><img src="/setupviz-logo.png" width="26" height="26" alt="">SetupViz</a>
-  <div class="sv-links">
-    <a class="l" href="/home#story" aria-label="How it works"><span class="nav-full">How it works</span></a>
-    <a class="l" href="/home#checks" aria-label="Checks we run"><span class="nav-full">Checks we run</span></a>
-    <a class="l" href="/builder" aria-label="Builder">Builder</a>
-  </div>
-  <a class="pill pill-light pill-sm nav-cta" href="/desk" aria-label="Find my setup"><span class="nav-full">Find my setup</span></a>
-</div></nav>
+<nav data-main-nav></nav>
 <main class="wrap">
   <div class="card">
     <div class="left">
       <div class="muted" style="display:flex;justify-content:space-between"><span id="deskLine"></span><span id="used"></span></div>
-      <p class="fallback" id="deskFallback" hidden>We're showing a 55 × 28 in desk. Enter yours for a real fit check.</p>
+      <p class="fallback" id="deskFallback" hidden></p>
       <div class="deskframe"><div id="desk" role="img"></div></div>
       <div class="muted" style="display:flex;align-items:center;justify-content:space-between">
         <span style="display:flex;align-items:center;gap:8px;color:#EDEDED;font-weight:600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" stroke="#EDEDED" stroke-width="2"></rect><rect x="6" y="12" width="8" height="3" rx="1.5" fill="#EDEDED"></rect><rect x="16" y="11" width="2.5" height="4" rx="1.25" fill="#8F8F8F"></rect></svg>SetupViz</span>
@@ -99,7 +89,7 @@ a.btn[aria-disabled="true"]{opacity:.4;pointer-events:none}
 <script src="/data.js"></script>
 <script src="/prices.js"></script>
 <script data-page-script></script>
-<footer style="display:flex;flex-wrap:wrap;justify-content:center"><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:8px 24px 0"><a href="/setups" class="sv-legal-link">Setups gallery</a><a href="/fit" class="sv-legal-link">Will it fit?</a><a href="/privacy" class="sv-legal-link">Privacy</a><a href="/terms" class="sv-legal-link">Terms</a><a href="/disclosure" class="sv-legal-link">Affiliate disclosure</a></div></footer>
-<p class="sv-disclosure">As an Amazon Associate I earn from qualifying purchases.</p>
+<footer style="display:flex;flex-wrap:wrap;justify-content:center"><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:8px 24px 0"><a href="/setups" class="sv-legal-link">Setups gallery</a><a href="/fit" class="sv-legal-link">Will it fit?</a><a href="/privacy" class="sv-legal-link">Privacy</a><a href="/terms" class="sv-legal-link">Terms</a><a href="/disclosure" class="sv-legal-link">Affiliate disclosure</a></div>
+<p class="sv-disclosure">As an Amazon Associate I earn from qualifying purchases.</p></footer>
 </body>
 </html>

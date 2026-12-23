@@ -3,7 +3,8 @@ import axe from 'axe-core';
 import { buildWorker, serveWorker } from './serve.mjs';
 
 const PORT = 4318;
-const PAGES = ['/', '/builder', '/desk', '/grip', '/hand', '/share', '/use'];
+const PAGES = ['/', '/builder', '/desk', '/grip', '/hand', '/share', '/use', '/gear', '/gear/mon27',
+  '/fit', '/fit/48x24-desk', '/fit/mon27-on-48x24-desk', '/setups'];
 const WIDTHS = [390, 1280];
 
 await buildWorker();

@@ -89,7 +89,10 @@ export function check(setup, one){
     var top = res[c].filter(function(i){ return i.lvl === lvl; })[0];
     var msg = top ? top.msg : 'fits';
     if (!top && c === 'mouse') msg = 'fits on the desk';
-    if (!top && onMat) { if (c === 'pad') msg = has('mouse') ? 'holds keyboard and mouse' : 'holds the keyboard'; if (c === 'keyboard') msg = 'sits on the mat'; }
+    if (!top && onMat) {
+      if (c === 'pad') msg = has('mouse') && inside(rect('mouse'), rect('pad')) ? 'holds keyboard and mouse' : 'holds the keyboard';
+      if (c === 'keyboard') msg = 'sits on the mat';
+    }
     out[c] = { lvl: lvl, msg: msg, issues: res[c] };
   });
   return out;

@@ -32,6 +32,17 @@ try {
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.equal(await page.locator('.pin').evaluate(el => getComputedStyle(el).position), 'static');
+    await page.locator('#demoBoard .piece.sel').waitFor();
+    const example = () => page.getAttribute('#demoTry', 'href');
+    const initial = await example();
+    await page.selectOption('#demoKeyboard', 'full');
+    const full = await example();
+    assert.notEqual(full, initial);
+    await page.locator('#demoBoard .b-mouse').press('ArrowLeft');
+    assert.notEqual(await example(), full);
+    await page.click('#resetDemo');
+    assert.equal(await example(), initial);
+    assert.equal(await page.isDisabled('#resetDemo'), true);
     console.log('PASS scroll at', width);
     await page.close();
   }

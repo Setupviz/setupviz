@@ -21,13 +21,32 @@ try {
       return SV.encode({ desk, pick, pos }, {});
     });
     await page.goto(origin + '/builder?s=' + token);
-    await page.locator('[data-swap-cat]').waitFor();
+    await page.locator('[data-arrange]').waitFor();
+    assert.equal(await page.locator('[data-swap-cat]').count(), 0, 'moving the same keyboard solves the problem');
+    await page.click('[data-arrange]');
+    assert.doesNotMatch(await page.innerText('#vTitle'), /won't fit/);
+    const after = await page.locator('#navShare').evaluate(a => SV.decode(new URL(a.href).searchParams.get('s')).setup);
+    assert.equal(after.pick.keyboard, 'tkl', 'rearrange keeps the same keyboard');
+    assert.ok(after.pos.keyboard.x < 1100, 'the keyboard moved onto the desk');
+    await page.click('#undo');
+    assert.equal(new URL(await page.getAttribute('#navShare', 'href')).searchParams.get('s'), token);
+    // On a narrower desk the keyboard and pad compete for space. Applying
+    // the promised fix must move the keyboard fully onto the desk as well.
+    const crowded = await page.evaluate(() => {
+      const desk = { w: 1016, d: 700 };
+      const pick = { monitor: 'mon27', keyboard: 'full', mouse: 'gpx2', pad: 'cloth' };
+      const pos = SV.layout(desk, pick);
+      pos.keyboard = { x: 940, y: 450 };
+      return SV.encode({ desk, pick, pos }, {});
+    });
+    await page.goto(origin + '/builder?s=' + crowded);
     const promise = await page.locator('.swap-fix').innerText();
     assert.match(promise, /fits/i, 'expected an everything-fits suggestion: ' + promise);
+    assert.equal(await page.getAttribute('[data-swap-cat]', 'data-swap-cat'), 'keyboard');
     await page.locator('[data-swap-cat]').click();
     await page.waitForTimeout(300);
     const title = await page.locator('#vTitle').innerText();
-    assert.doesNotMatch(title, /won't fit/, 'after the swap: ' + title);
+    assert.equal(title, 'No overlaps detected');
     const hangs = await page.locator('#vList').innerText();
     assert.doesNotMatch(hangs, /hangs/, 'after the swap: ' + hangs);
     assert.deepEqual(errors, []);

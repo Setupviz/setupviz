@@ -3,7 +3,7 @@
 
 export const deskLimits = { wMin: 300, wMax: 4000, dMin: 200, dMax: 2000 };
 export const defaultDesk = { w: 1400, d: 700 };
-export const deskFallbackNotice = "We're showing a 55 × 28 in desk. Enter yours for a real fit check.";
+export const deskFallbackNotice = "We're showing a 55.1 × 27.6 in desk (140 × 70 cm). Enter yours for an estimated fit check.";
 export function plain(o){ return !!o && typeof o === 'object' && !Array.isArray(o); }
 export function finiteNum(n){ return typeof n === 'number' && isFinite(n); }
 export function parseDeskInput(raw){
@@ -48,14 +48,17 @@ function cmLimit(mm){
 export function deskRangeMessage(axis, unit){
   var min = axis === 'd' ? deskLimits.dMin : deskLimits.wMin;
   var max = axis === 'd' ? deskLimits.dMax : deskLimits.wMax;
-  if (unit === 'cm') return 'Enter a desk size between ' + cmLimit(min) + ' and ' + cmLimit(max) + ' cm.';
-  return 'Enter a desk size between ' + inchLimit(min, 'min') + ' and ' + inchLimit(max, 'max') + ' in.';
+  var start = axis === 'd' ? 'Enter a depth between ' : 'Enter a width between ';
+  if (unit === 'cm') return start + cmLimit(min) + ' and ' + cmLimit(max) + ' cm.';
+  return start + inchLimit(min, 'min') + ' and ' + inchLimit(max, 'max') + ' in.';
 }
 export function deskField(raw, unit, axis){
   var mm = deskMm(raw, unit);
   var shown = mm == null ? '' : measureText(mm, unit);
   var shownNumber = shown ? Number(shown) : NaN;
-  var shownMm = unit === 'cm' ? shownNumber * 10 : shownNumber * 25.4;
+  // Tenths of an inch convert exactly to hundredths of a millimetre. Avoid
+  // different setup signatures for typing 48 and tapping the 48-inch preset.
+  var shownMm = unit === 'cm' ? shownNumber * 10 : Math.round(shownNumber * 2540) / 100;
   if (!shown || !deskAxisOk(axis, shownMm)) return { ok: false, message: deskRangeMessage(axis, unit) };
   return { ok: true, mm: shownMm, message: '' };
 }

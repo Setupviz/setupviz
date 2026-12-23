@@ -8,6 +8,7 @@ import { FIT_COLORS, FIT_WORDS } from '../src/fit-words.js';
 import { FIT_DESKS } from './desk-sizes.mjs';
 import { productTerms } from '../src/search.js';
 import { browseTools } from './browse.mjs';
+import { planArt } from './comparisons.mjs';
 
 export { FIT_DESKS };
 const NONE = { grip: '', hand: '', use: '' };
@@ -29,6 +30,39 @@ function fixes(f) {
   const seen = new Set();
   return f.sum.cats.flatMap((c) => f.sum.status[c].issues.filter((i) => i.lvl === f.sum.worst).map((i) => i.fix))
     .filter((t) => t && !seen.has(t) && seen.add(t));
+}
+
+// Keep the original guide intact. Only suggest a second layout when all
+// four pieces clear the same checks with a smaller pad of the same type.
+function smallerPad(SV, IMG, f) {
+  const { desk, pick } = f.setup;
+  if (pick.pad && f.sum.worst === 0) return '';
+  if (!pick.monitor || !pick.keyboard || !pick.mouse) return '';
+  const original = SV.get('pad', pick.pad || SV.recommend(NONE, desk).pad);
+  if (!original) return '';
+  const options = SV.catalog.pad.filter(p => SV.forSale(p) && p.kind === original.kind &&
+    p.w <= original.w && p.d <= original.d && (p.w < original.w || p.d < original.d))
+    .sort((a,b) => b.w * b.d - a.w * a.d);
+  for (const pad of options) {
+    const next = { ...pick, pad: pad.id };
+    const setup = { desk, pick: next, pos: SV.layout(desk, next) };
+    if (IMG.summary(setup).fits !== 4) continue;
+    return `<div class="pad-option"><h3>${pick.pad ? 'A layout with more clearance' : 'A four-piece option'}</h3>
+      <p>All four pieces fit in our model with the <a href="/gear/${pad.id}">${esc(pad.name)}</a> (${inch(pad.w)} × ${inch(pad.d)}). The monitor, keyboard and mouse stay the same.</p>
+      <a href="/builder?s=${SV.encode(setup, NONE)}">Try this layout →</a></div>`;
+  }
+  return '';
+}
+
+// The image exporter expands the bounds if a piece overhangs the desk.
+export function fitDrawing(SV, IMG, f, label) {
+  if (f.sum.bad) return IMG.svg(f.setup, label);
+  const { desk, pick, pos } = f.setup;
+  const pct = (mm, total) => (100 * mm / total).toFixed(4) + '%';
+  return `<div class="fit-drawing desk-dots" role="img" aria-label="${esc(label)}" style="aspect-ratio:${desk.w}/${desk.d}">${f.sum.cats.map(c => {
+    const item = SV.get(c, pick[c]);
+    return `<span style="left:${pct(pos[c].x, desk.w)};top:${pct(pos[c].y, desk.d)};width:${pct(item.w, desk.w)}">${planArt(c, item)}</span>`;
+  }).join('')}</div>`;
 }
 
 const PIECE = { keyboard: 'keyboard', pad: 'mouse pad', mouse: 'mouse' };
@@ -83,11 +117,14 @@ export function fitPages(SV, IMG) {
       const description = `${v.line} Checked to scale with the monitor's sourced measurements.`;
       const checked = ['monitor', 'keyboard', 'mouse', 'pad'].filter((c) => f.sum.cats.includes(c)).map((c) => {
         const item = SV.get(c, f.setup.pick[c]), st = f.sum.status[c];
-        return `<tr><th scope="row">${dot(st.lvl)}${esc(SV.labels[c])}</th><td><a href="/gear/${esc(item.id)}">${esc(item.name)}</a><br><span style="color:#8F8F8F">${esc(WORD[st.lvl])}${st.lvl ? ', ' + esc(st.msg) : ''}</span></td></tr>`;
+        const price = st.lvl < 2 && item.asin && SV.forSale(item) ?
+          `<a class="fit-price" href="${esc(SV.amazonLink(item.asin, c === 'monitor' ? 'fit' : 'fit-gear'))}" target="_blank" rel="sponsored nofollow noopener" aria-label="Amazon price for ${esc(item.name)} (opens in a new tab)" aria-describedby="fitPaid">Amazon price <span aria-hidden="true">↗</span></a>` : '';
+        const kind = c === 'pad' ? (SV.isMat(item) ? 'Desk mat' : 'Mouse pad') : SV.labels[c];
+        return `<li><div><span>${dot(st.lvl)}${esc(kind)} · ${esc(WORD[st.lvl])}</span>
+          <a href="/gear/${esc(item.id)}">${esc(item.name)}</a>${st.lvl ? `<span>${esc(st.msg)}</span>` : ''}</div>${price}</li>`;
       }).join('\n');
       const advice = fixes(f).map((t) => `<li>${esc(t)}</li>`).join('\n');
       const others = FIT_DESKS.filter((o) => o !== desk).map((o) => `<li><a href="/fit/${m.id}-on-${o.slug}-desk">${esc(m.name)} on a ${esc(o.name)} desk</a></li>`).join('\n');
-      const buy = m.asin ? `<p class="paid">Paid link. We may earn a commission, at no extra cost to you.</p><a class="pill pill-dark" href="/go/${esc(m.asin)}?from=fit" rel="sponsored nofollow noopener" target="_blank">See today's price on Amazon</a>` : '';
       const imageAlt = `${m.name} on a ${desk.name} desk, from above${v.missing ? ' without ' + v.missing : ' with a keyboard, mouse pad and mouse'}`;
       const ld = [
         breadcrumbs([['Will it fit?', '/fit'], [desk.name + ' desks', `/fit/${desk.slug}-desk`], [m.name, path]]),
@@ -95,24 +132,29 @@ export function fitPages(SV, IMG) {
       ];
       const body = head(title, description, path, { image: ogSetup(f.code), imageAlt, ld }) + style + `
 <main class="legal gear fit">
-  <p><a href="/fit">Will it fit?</a> · <a href="/fit/${desk.slug}-desk">${esc(desk.name)} desks</a></p>
-  <h1>Will the ${esc(m.name)} fit on a ${esc(desk.name)} desk?</h1>
-  <p class="verdict">${dot(v.lvl)}${esc(v.line)}</p>
-  ${IMG.svg(f.setup, imageAlt)}
-  <p style="font-size:14px;color:#8F8F8F">Top view to scale. Estimated fit, verify measurements before buying.</p>
+  <p class="crumbs"><a href="/fit">Fit guides</a> / <a href="/fit/${desk.slug}-desk">${esc(desk.name)} desks</a></p>
+  <div class="fit-overview">
+    <h1>Will the ${esc(m.name)} fit on a ${esc(desk.name)} desk?</h1>
+    <p class="verdict">${dot(v.lvl)}${esc(v.line)}</p>
+    <figure>${fitDrawing(SV, IMG, f, imageAlt)}<figcaption>Top view to scale · Estimated fit</figcaption></figure>
+    <div class="cta"><a class="pill price-button" href="#gear">Gear &amp; prices ↓</a><a class="pill pill-dark" href="/builder?try=monitor:${esc(m.id)}">Try on my desk</a></div>
+  </div>
+  <section class="shop-fit" id="gear" aria-labelledby="checkedTitle">
+    <h2 id="checkedTitle">Gear in this layout</h2>
+    ${v.missing ? `<p>We left out ${esc(v.missing)} to avoid an overlap or overhang.</p>` : ''}
+    <p class="paid" id="fitPaid">Paid links to Amazon · We may earn a commission. Verify measurements before buying.</p>
+    <ul>${checked}</ul>
+    <div class="cta"><a class="pill pill-light" href="/builder?s=${f.code}">Edit this layout</a></div>
+  </section>
+  ${smallerPad(SV, IMG, f)}
+  ${advice ? `<h2>How to make it fit</h2>\n<ul>\n${advice}\n</ul>` : ''}
+  <h2>Desk measurements</h2>
   <table>
 <tr><th scope="row">Desk</th><td>${esc(desk.name)} (${esc(desk.metric)}), ${esc(desk.note)}</td></tr>
 <tr><th scope="row">Monitor width</th><td>${both(m.dims?.w ?? m.w)}, leaving ${f.sideRoom >= 0 ? both(f.sideRoom) + ' across the desk' : 'nothing: it is wider than the desk'}</td></tr>
 <tr><th scope="row">Depth with the stand</th><td>${both(m.d)}</td></tr>
 <tr><th scope="row">Depth left in front of the stand</th><td>${f.room > 0 ? both(f.room) : 'none'}</td></tr>
   </table>
-  <h2>The setup we checked</h2>
-  <p>${v.missing ? `We left out ${esc(v.missing)} to avoid an overlap or overhang. Open the setup to try a different layout.` : "We ran the builder's fit checks with the suggested keyboard, mouse pad and mouse for this desk size."}</p>
-  <table>
-${checked}
-  </table>
-  ${advice ? `<h2>How to make it fit</h2>\n<ul>\n${advice}\n</ul>` : ''}
-  <div class="cta"><a class="pill pill-light" href="/builder?s=${f.code}">Open this setup and change it</a><a class="pill pill-light" href="/builder?try=monitor:${esc(m.id)}">Try it on my desk</a>${buy}</div>
   <h2>Other desk sizes</h2>
   <ul>
 ${others}

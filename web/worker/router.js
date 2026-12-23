@@ -51,17 +51,22 @@ function secure(response) {
 // per-visitor data. Only catalog ASINs redirect, so this is not an open redirect.
 // DEFAULT_TAGS maps a placement to its Associates tracking ID; AMAZON_TAGS
 // (optional JSON) overrides it. Anything else uses PRICE_TAG.
-// CLICKS (optional Analytics Engine binding) receives one data point per click.
+// CLICKS (optional Analytics Engine binding) records a request count and a
+// separate signal for a user-activated navigation on this site.
 // One Associates tracking ID per part of the site, so Amazon reports show which part earns.
 const DEFAULT_TAGS = {
-  'builder': 'setupvizbuilder-20', 'fix': 'setupvizbuilder-20',
+  'builder': 'setupvizbuilder-20', 'fix': 'setupvizbuilder-20', 'builder-list': 'setupvizbuilder-20',
+  'home': 'setupvizbuilder-20', 'home-cart': 'setupvizcart-20',
   'builder-cart': 'setupvizcart-20', 'share-cart': 'setupvizcart-20',
-  'share': 'setupvizshare-20',
+  'share': 'setupvizshare-20', 'share-list': 'setupvizshare-20',
   'product': 'setupvizgear-20', 'product-cart': 'setupvizgear-20',
-  'fit': 'setupvizgear-20',
+  'fit': 'setupvizgear-20', 'fit-gear': 'setupvizgear-20',
+  'compare': 'setupvizgear-20', 'guide': 'setupvizgear-20',
 };
-const GO_PLACES = ['builder', 'builder-cart', 'share', 'share-cart', 'product', 'product-cart', 'fix', 'fit', 'other'];
-function goRedirect(url, env) {
+const GO_PLACES = Object.keys(DEFAULT_TAGS);
+function goRedirect(request, url, env) {
+  if (request.method !== 'GET' && request.method !== 'HEAD')
+    return new Response(null, { status: 405, headers: { ...SEC, allow: 'GET, HEAD' } });
   const asinOk = (a) => PRICE_ASINS.includes(a);
   const from = GO_PLACES.includes(url.searchParams.get('from')) ? url.searchParams.get('from') : 'other';
   let tags = { ...DEFAULT_TAGS };
@@ -69,9 +74,9 @@ function goRedirect(url, env) {
   const tag = typeof tags[from] === 'string' && /^[a-z0-9-]{3,40}-2[0-9]$/.test(tags[from]) ? tags[from] : PRICE_TAG;
   const parts = url.pathname.split('/').filter(Boolean);
   let target, kind, asins;
-  if (parts[1] === 'cart') {
-    asins = (url.searchParams.get('a') || '').split(',').filter(Boolean).slice(0, 10);
-    if (!asins.length || !asins.every(asinOk)) return null;
+  if (parts.length === 2 && parts[1] === 'cart') {
+    asins = (url.searchParams.get('a') || '').split(',');
+    if (asins.length > 10 || !asins.every(asinOk) || new Set(asins).size !== asins.length) return null;
     const q = ['AssociateTag=' + tag];
     asins.forEach((a, i) => q.push('ASIN.' + (i + 1) + '=' + a, 'Quantity.' + (i + 1) + '=1'));
     target = 'https://www.amazon.com/gp/aws/cart/add.html?' + q.join('&');
@@ -85,7 +90,15 @@ function goRedirect(url, env) {
   const demo = SVW.SV.demoAudience(url.searchParams.get('demo'));
   const blobs = [kind, from, asins.join(',')];
   if (demo) blobs.push(demo);
-  try { env?.CLICKS?.writeDataPoint({ blobs, doubles: [asins.length], indexes: [from] }); } catch {}
+  const headers = request.headers;
+  const speculative = ['purpose', 'sec-purpose', 'x-moz'].some(key => /prefetch|prerender/i.test(headers.get(key)));
+  if (request.method === 'GET' && !speculative) {
+    // Some browsers omit these headers. Retain those requests, but never
+    // treat them as a user gesture. Nothing identifying is sent to analytics.
+    const activated = headers.get('sec-fetch-user') === '?1' && headers.get('sec-fetch-mode') === 'navigate' &&
+      headers.get('sec-fetch-site') === 'same-origin';
+    try { env?.CLICKS?.writeDataPoint({ blobs, doubles: [asins.length, Number(activated)], indexes: [from] }); } catch {}
+  }
   return new Response(null, { status: 302, headers: { ...SEC, location: target, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
 
@@ -98,7 +111,7 @@ export default {
       url.hostname = 'setupviz.com';
       return secure(Response.redirect(url, 301));
     }
-    if (url.pathname.startsWith('/go/')) return goRedirect(url, env) || serveAsset('/404.html', request, url.hostname, 404);
+    if (url.pathname.startsWith('/go/')) return goRedirect(request, url, env) || serveAsset('/404.html', request, url.hostname, 404);
     if (url.pathname === '/api/prices') return secure(await amazonPrices(request, env));
     const setups = await setupsRoute(request, url, env, ctx);
     if (setups) return setups;

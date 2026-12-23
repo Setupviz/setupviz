@@ -6,7 +6,7 @@ import { lengths } from '../units.js';
 import { FIT_COLORS, FIT_WORDS } from '../fit-words.js';
 import { sizeLine } from '../product-text.js';
 import { placePiece } from '../draw.js';
-import { showBuyAll } from '../client.js';
+import { shoppingList } from '../shopping.js';
 import { linkSetup, savedSetup, setupSig, dropMissing, validLayout } from '../setup-source.js';
 import { download } from '../setup-image.js';
 import { priceLabel, updatePrices } from '../prices.js';
@@ -31,6 +31,7 @@ try {
   var brokenLink = hasLink && !fromLink;
   var plan = !hasLink && readPlan(location.hash);
   var demo = fromLink ? SV.demoAudience(new URLSearchParams(location.search).get('demo')) : '';
+  var updateShopping = shoppingList('builder', demo);
   var lastDemoEditDay;
   var deskFallback = false;
   // The swap on offer in the verdict, with the exact pick and positions fixSwap scored.
@@ -213,7 +214,7 @@ try {
   document.addEventListener('keydown', function(e){
     if (e.defaultPrevented || e.isComposing || !(e.ctrlKey || e.metaKey) || e.altKey) return;
     // Native text editing has its own undo stack, including the search field.
-    if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
     var key = e.key.toLowerCase();
     if (key !== 'z' && !(key === 'y' && e.ctrlKey)) return;
     e.preventDefault();
@@ -320,8 +321,9 @@ try {
       (coarse ? '<p class="preview-hint">Tap to preview. Tap again to use it.</p>' : '') + '<div class="opts">' +
       SV.catalog[id].filter(SV.forSale).map(function(s){
         var current = SV.get(id, state.pick[id]);
-        var delta = current && s.w - current.w;
-        var difference = id === 'keyboard' && delta ? ' · ' + one(Math.abs(delta)) + (delta < 0 ? ' narrower' : ' wider') : '';
+        var delta = current && s.dims.w - current.dims.w;
+        var difference = id === 'keyboard' && Math.abs(delta) >= 1 ?
+          ' · ' + (Math.abs(delta) < 2.54 ? Number(Math.abs(delta).toFixed(1)) + ' mm' : one(Math.abs(delta))) + (delta < 0 ? ' narrower' : ' wider') : '';
         var trial = SV.previewSetup(DESK, state.pick, state.pos, id, s.id);
         var checks = SV.check({ desk: DESK, pick: trial.pick, pos: trial.pos }, one);
         var level = Math.max.apply(null, Object.values(checks).map(function(f){ return f.lvl; }));
@@ -461,7 +463,7 @@ try {
     if (state.focusSlot) { var back = document.querySelector('.slot[data-id="' + state.focusSlot + '"] [data-act="change"]'); state.focusSlot = null; if (back) back.focus({ preventScroll: true }); }
     $('navShare').href = shareUrl();
     if (updatePrices) updatePrices(listOrder.filter(has).map(spec));
-    showBuyAll($('buyAll'), listOrder.filter(has).map(spec).filter(SV.forSale), 'builder-cart', demo);
+    updateShopping(state.pick, st, two);
   }
 
   var coarse = matchMedia('(pointer:coarse)').matches;
@@ -654,8 +656,7 @@ try {
   if (shareBtn) shareBtn.disabled = true;
   if (resetBtn) resetBtn.disabled = true;
   ['saveImg', 'publishBtn'].forEach(function(id){ var el = document.getElementById(id); if (el) el.disabled = true; });
-  var buyAll = document.getElementById('buyAll');
-  if (buyAll) { buyAll.removeAttribute('href'); buyAll.setAttribute('aria-disabled', 'true'); }
+  document.querySelectorAll('[data-shop]').forEach(function(el){ el.disabled = true; });
   var usedBar = document.getElementById('usedBar');
   if (usedBar) usedBar.style.width = '0';
 } finally {

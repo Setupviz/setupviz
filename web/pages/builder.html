@@ -33,6 +33,15 @@ nav{position:sticky;top:0;z-index:5;background:rgba(18,18,18,0.82);backdrop-filt
 .history button:disabled{color:var(--dim);cursor:default}
 .history svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .setup-actions{gap:8px}
+.setup-actions .btn-outline{color:var(--text);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line-2)}
+.setup-actions .btn-outline:hover{background:var(--raise)}
+.setup-actions [data-shop]{height:32px;white-space:nowrap}
+.setup-actions [data-shop] b{font-weight:inherit}
+.setup-actions [data-shop] i{font-style:normal}
+@media(max-width:435px){
+  .setup-actions [data-shop] i{display:none}
+  .setup-actions [data-shop]{padding-inline:10px}
+}
 .page main :where(a,button,input,summary,[id]),#drawing{scroll-margin-top:calc(var(--sv-bar) + 80px)}
 .brand{display:flex;align-items:center;gap:9px;font-weight:500;font-size:15px;letter-spacing:-0.01em}
 .seg{display:inline-flex;padding:3px;border-radius:8px;background:#171717;border:1px solid rgba(255,255,255,0.08)}
@@ -131,6 +140,8 @@ button.buyall:disabled,button.linkbtn:disabled,a.buyall[aria-disabled="true"]{op
 .shared-note{margin:0;font-size:13px;line-height:24px;color:#8F8F8F}
 .shared-note a{display:inline-block;text-decoration:underline;text-underline-offset:3px}
 .sizes{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.sizes .seg{margin-top:24px;padding:2px}
+.sizes .seg button{height:34px}
 .size{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:#8F8F8F}
 .size .row{display:flex;align-items:center;gap:8px}
 .size input{width:6em;height:40px;box-sizing:border-box;padding:0 12px;border-radius:10px;border:1px solid var(--line-2);background:#171717;color:#EDEDED;font:500 16px/1.25 var(--font);outline:none}
@@ -159,8 +170,9 @@ button.buyall:disabled,button.linkbtn:disabled,a.buyall[aria-disabled="true"]{op
   .size input{flex:1;min-width:0}
   .sizes{gap:14px}
   .nav-crumb{display:none}
-  .navin .seg{padding:0;border:0;align-self:flex-start}
-  .navin .brand,.navin .seg button,.navin .btn-outline,.navin .muted a{height:32px}
+  .sizes .seg{padding:0;border:0}
+  .sizes .seg button{height:40px}
+  .navin .brand,.navin .btn-outline,.navin .muted a{height:32px}
   .navin > div:first-child{min-width:0}
   #navShare{flex-shrink:0}
 }
@@ -169,6 +181,10 @@ button.buyall:disabled,button.linkbtn:disabled,a.buyall[aria-disabled="true"]{op
   .setup-actions{gap:4px}
   .navin .btn-outline{padding:0 9px}
   .jumps{gap:0}
+  .setup-actions [data-shop] span{display:none}
+  .sizes{gap:8px}
+  .size input{padding-inline:6px}
+  .size .row{gap:4px}
   .brand-name{display:none}
 }
 @media(max-width:350px){.jumps a[href="#parts"]{display:none}}
@@ -221,8 +237,8 @@ button.buyall:disabled,button.linkbtn:disabled,a.buyall[aria-disabled="true"]{op
     </div>
     <div class="jumps"><a href="#drawing">Desk</a><a href="#parts">Parts</a></div>
     <div class="setup-actions">
-      <div class="seg" id="units" role="group" aria-label="Measurement units"><button type="button" data-unit="in" aria-label="in, inches">in</button><button type="button" data-unit="cm" aria-label="cm, centimeters">cm</button></div>
       <a href="/share" class="btn-outline" id="navShare">Share</a>
+      <button type="button" data-shop aria-haspopup="dialog" disabled><b>Shop<i> setup</i></b> <span></span></button>
     </div>
   </div></nav>
 
@@ -234,6 +250,7 @@ button.buyall:disabled,button.linkbtn:disabled,a.buyall[aria-disabled="true"]{op
       <div class="sizes">
         <div class="size"><label for="deskW">Width<span class="row"><input id="deskW" type="text" inputmode="decimal" autocomplete="off" aria-invalid="false"><span class="unit">in</span></span></label><span class="field-error" id="deskWErr" aria-live="polite"></span></div>
         <div class="size"><label for="deskD">Depth<span class="row"><input id="deskD" type="text" inputmode="decimal" autocomplete="off" aria-invalid="false"><span class="unit">in</span></span></label><span class="field-error" id="deskDErr" aria-live="polite"></span></div>
+        <div class="seg" id="units" role="group" aria-label="Measurement units"><button type="button" data-unit="in" aria-label="in, inches">in</button><button type="button" data-unit="cm" aria-label="cm, centimeters">cm</button></div>
       </div>
       <div class="deskframe"><div id="desk" aria-busy="true"><div class="skel" id="skel" aria-hidden="true"><span class="skel-piece" style="left:28.07%;top:2.86%;width:43.86%;height:32.86%"></span><span class="skel-piece" style="left:17.86%;top:37.14%;width:64.29%;height:57.14%"></span><span class="skel-piece" style="left:27.14%;top:62.86%;width:25.71%;height:20%"></span><span class="skel-piece" style="left:64.29%;top:61.43%;width:4.57%;height:17.86%"></span></div></div></div>
       <div id="selection" hidden><i class="dot"></i><span></span></div>
@@ -267,8 +284,7 @@ button.buyall:disabled,button.linkbtn:disabled,a.buyall[aria-disabled="true"]{op
         <p id="priceSummary" hidden></p>
     <details id="priceTerms" hidden><summary>About Amazon prices</summary><p>Product prices and availability are accurate as of the date/time indicated and are subject to change. Any price and availability information displayed on Amazon.com at the time of purchase will apply to the purchase of this product.</p><p>CERTAIN CONTENT THAT APPEARS ON THIS SITE COMES FROM AMAZON. THIS CONTENT IS PROVIDED “AS IS” AND IS SUBJECT TO CHANGE OR REMOVAL AT ANY TIME.</p></details>
     <p class="sv-disclosure buy-note">As an Amazon Associate I earn from qualifying purchases.</p>
-        <a class="buyall" id="buyAll" rel="sponsored nofollow noopener" target="_blank" aria-label="Buy this whole setup (opens in a new tab)" aria-disabled="true">Buy this whole setup</a>
-        <p class="paid">Paid link. We earn a commission if you buy, at no extra cost to you.</p>
+        <button type="button" data-shop aria-haspopup="dialog" disabled>Shop setup <span></span></button>
         <button type="button" class="buyall" id="shareBtn">Copy share link</button>
         <div class="share-more"><button type="button" class="linkbtn" id="saveImg">Save image</button><button type="button" class="linkbtn" id="publishBtn">Publish to the gallery</button></div>
         <p class="muted" id="publishNote" role="status"></p>

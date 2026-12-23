@@ -8,8 +8,14 @@ export function browseTools(label, filter, choices) {
     <input type="search" id="productSearch" aria-label="${esc(label)}" placeholder="Search by brand or model" maxlength="100" autocomplete="off" spellcheck="false">
   </label>
   <select id="productFilter" name="${filter}" aria-label="${filter === 'category' ? 'Product category' : 'Fit result'}">
-    ${choices.map(([value, name]) => `<option value="${esc(value)}">${esc(name)}</option>`).join('\n    ')}
+    ${choices.map(([value, name]) => `<option value="${esc(value)}">${esc(value === 'pad' ? 'Pads & mats' : name)}</option>`).join('\n    ')}
   </select>
+  ${filter === 'category' ? `<select id="productSort" name="sort" aria-label="Sort within categories">
+    <option value="">Sort by</option>
+    <option value="width">Narrowest first</option>
+    <option value="depth">Shallowest first</option>
+    <option value="name">Name A–Z</option>
+  </select>` : ''}
   <div class="browse-info">
     <span id="resultCount" role="status"></span>
     <button type="button" id="clearSearch" hidden>Clear filters</button>

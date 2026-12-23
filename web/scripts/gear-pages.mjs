@@ -5,6 +5,8 @@ import { esc } from '../src/html.js';
 import { productTerms } from '../src/search.js';
 import { FIT_DESKS } from './desk-sizes.mjs';
 import { browseTools } from './browse.mjs';
+import { alternatives, compareControl, compareHref, comparisonDialog, planArt } from './comparisons.mjs';
+import { guides, matchingGuide } from './guide-data.mjs';
 
 const SITE = 'https://setupviz.com';
 export const inch = (mm) => (mm / 25.4).toFixed(1).replace(/\.0$/, '') + ' in';
@@ -58,6 +60,7 @@ export function head(title, description, path, extra = {}) {
 <link rel="icon" href="/favicon-rounded.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="/sv.css">
+${path.startsWith('/gear') || path.startsWith('/compare/') || /^\/fit\/.+-on-/.test(path) ? '<link rel="stylesheet" href="/product.css">' : ''}
 ${path === '/gear' || path === '/fit' || /^\/fit\/\d+x\d+-desk$/.test(path) ? '<link rel="stylesheet" href="/browse.css">' : ''}
 <style>
 main.gear table{border-collapse:collapse;width:100%;font-size:15px}
@@ -107,13 +110,37 @@ function rows(cat, item, SV) {
   return r;
 }
 
-function catalogRow(cat, item) {
+function catalogRow(cat, item, other, SV) {
   const pair = (format) => format(item.w).split(' ')[0] + ' × ' + format(item.d);
-  return `<li data-filter="${cat}" data-search="${esc(productTerms(cat, item))}">
+  return `<li data-filter="${cat}" data-width="${item.w}" data-depth="${item.d}" data-search="${esc(productTerms(cat, item))}">
     <a class="product-name" href="/gear/${esc(item.id)}">${esc(item.name)}</a>
     <span class="product-size">${pair(inch)}<span>${pair(cm)}</span></span>
+    ${compareControl(cat, item, other, SV)}
     <a class="try-product" aria-label="Try on desk, ${esc(item.name)}" href="/builder?try=${cat}:${esc(item.id)}">Try on desk <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
   </li>`;
+}
+
+function drawing(cat, item) {
+  const depth = cat === 'monitor' ? 'depth with stand' : cat === 'mouse' ? 'length' : 'depth';
+  const width = 84 * item.w / Math.max(item.w, item.d * 2);
+  return `<figure class="model-drawing desk-dots">
+    <div class="model-scale"><div style="width:${width}%">${planArt(cat, item)}</div></div>
+    <figcaption><span>${inch(item.w)} wide</span><span>${inch(item.d)} ${depth}</span></figcaption>
+  </figure>`;
+}
+
+// Give people a reason to open a comparison, including equal footprints.
+function otherSizes(cat, item, related) {
+  const measure = (n) => Math.abs(n) < 2.54 ? Number(Math.abs(n).toFixed(2)) + ' mm' : inch(Math.abs(n));
+  return related.map(other => {
+    const guide = matchingGuide(item, other);
+    const w = other.w - item.w, d = other.d - item.d;
+    const diff = Math.abs(w) >= Math.abs(d) && w ? measure(w) + (w < 0 ? ' narrower' : ' wider') :
+      d ? measure(d) + (cat === 'mouse' ? (d < 0 ? ' shorter' : ' longer') : (d < 0 ? ' shallower' : ' deeper')) :
+      'Same width and depth';
+    return `<li><a href="/gear/${esc(other.id)}">${esc(other.name)}</a>
+      <span>${diff}</span><a class="pair-link" href="${guide ? '/compare/' + guide.slug : compareHref(cat, item, other)}" aria-label="Compare with ${esc(other.name)}">Compare <span aria-hidden="true">→</span></a></li>`;
+  }).join('\n');
 }
 
 function monitorGuides(item) {
@@ -126,9 +153,10 @@ export function gearPages(SV) {
   const index = [];
   for (const cat of SV.cats) {
     const items = SV.catalog[cat].filter(SV.forSale);
+    const related = new Map(items.map(item => [item.id, alternatives(item, items)]));
     index.push(`<section class="catalog-group" data-results>
   <div class="catalog-head"><h2>${esc(plural[cat])}</h2><span>Width × ${cat === 'mouse' ? 'length' : 'depth'}</span></div>
-  <ul>${items.map(item => catalogRow(cat, item)).join('\n')}</ul>
+  <ul>${items.map(item => catalogRow(cat, item, related.get(item.id)[0], SV)).join('\n')}</ul>
 </section>`);
     for (const item of items) {
       const path = '/gear/' + item.id;
@@ -141,10 +169,8 @@ export function gearPages(SV) {
         ? `<p style="font-size:14px;color:#8F8F8F">Measurements from the <a href="${esc(item.dimsSource)}" rel="noopener" target="_blank">manufacturer's published specs</a>. Dimensions may be rounded. Confirm the exact model before buying.${item.base ? ' Stand outlines are estimates from drawings and product photos.' : ''}</p>`
         : '<p style="font-size:14px;color:#8F8F8F">Measurement source not recorded. Confirm the dimensions with the manufacturer before buying.</p>';
       const buy = item.asin
-        ? `<p class="paid">Paid link. We may earn a commission, at no extra cost to you.</p><a class="pill pill-dark" href="/go/${esc(item.asin)}?from=product" rel="sponsored nofollow noopener" target="_blank">See today's price on Amazon</a>`
-        : '';
-      const others = items.filter((o) => o.id !== item.id).slice(0, 8)
-        .map((o) => `<li><a href="/gear/${esc(o.id)}">${esc(o.name)}</a></li>`).join('\n');
+        ? `<a class="pill price-button" href="${esc(SV.amazonLink(item.asin, 'product'))}" rel="sponsored nofollow noopener" target="_blank">Amazon price <span aria-hidden="true">↗</span></a>` : '';
+      const others = related.get(item.id);
       // Link preview: this product on a 55 × 28 in desk with our picks for the rest, to scale.
       const desk = { w: 1400, d: 700 };
       const pick = { ...SV.recommend(NONE, desk), [cat]: item.id };
@@ -155,22 +181,26 @@ export function gearPages(SV) {
         faq([[`What are the dimensions of the ${item.name}?`, dimsLine]]),
       ];
       const body = head(title, description, path, { image: ogSetup(SV.encode(preview, NONE)), imageAlt: `${item.name} on a 55 × 28 in desk, to scale, from above`, ld }) + `
-<main class="legal gear">
-  <p><a href="/gear">All gear</a> · ${esc(plural[cat])}</p>
-  <h1>${esc(item.name)} dimensions</h1>
-  ${item.why ? `<p>${esc(units(item.why))}</p>` : ''}
+<main class="legal gear product">
+  <p class="crumbs"><a href="/gear">All gear</a> / <a href="/gear?category=${cat}">${esc(plural[cat])}</a></p>
+  <div class="product-overview">
+    <h1>${esc(item.name)}</h1>
+    ${drawing(cat, item)}
+    ${item.why ? `<p class="product-why">${esc(units(item.why))}</p>` : ''}
+    <div class="cta">${buy}<a class="pill pill-dark" href="/builder?try=${cat}:${esc(item.id)}">Try on desk</a>
+      ${buy ? '<p class="paid">Paid link to Amazon · We may earn a commission.</p>' : ''}</div>
+  </div>
+  <h2>Dimensions</h2>
   <table>
 ${table}
+<tr><th scope="row">Model</th><td>${esc(item.model)}</td></tr>
   </table>
+  ${item.tagsSource === 'editorial' ? '<p class="measure-note">Grip and hand size suggestions are our estimates.</p>' : ''}
   ${source}
-  <h2>Will it fit on your desk?</h2>
-  <p>Put the ${esc(item.name)} on a to-scale drawing of your desk, next to the rest of your gear. SetupViz shows whether each piece fits, is tight, or won't fit.</p>
-  <div class="cta"><a class="pill pill-light" href="/builder?try=${cat}:${esc(item.id)}">Try it on my desk</a>${buy}</div>
+  ${others.length ? `<h2>Compare ${esc(plural[cat].toLowerCase())}</h2>
+  <ul class="matchups">${otherSizes(cat, item, others)}</ul>` : ''}
+  <p><a href="/gear?category=${cat}">Browse all ${esc(plural[cat].toLowerCase())}</a></p>
   ${cat === 'monitor' ? monitorGuides(item) : ''}
-  <h2>Other ${esc(plural[cat].toLowerCase())}</h2>
-  <ul>
-${others}
-  </ul>
 </main>
 ` + foot;
       pages.push({ name: 'gear/' + item.id + '.html', path, body });
@@ -179,11 +209,16 @@ ${others}
   const indexBody = head('Desk gear dimensions | SetupViz', 'Measurements for every monitor, keyboard, mouse pad and mouse in SetupViz, with links to check each one on your desk.', '/gear') + `
 <main class="legal gear catalog">
   <h1>Desk gear dimensions</h1>
-  <p>Compare measurements or try a product on your desk. Monitor depth includes the stand.</p>
+  <p>Compare two models at the same scale or try one on your desk. Monitor depth includes the stand.</p>
+  <details class="guide-links" id="guides">
+    <summary>Side-by-side buying guides</summary>
+    <ul>${guides.map(g => `<li><a data-pair="${g.ids.join(',')}" href="/compare/${g.slug}">${esc(g.title)} →</a></li>`).join('')}</ul>
+  </details>
   ${browseTools('Search gear', 'category', [['', 'All categories'], ...SV.cats.map(c => [c, plural[c]])])}
 ${index.join('\n')}
   <p>Shopping for a monitor? <a href="/fit">Compare by desk size</a>.</p>
 </main>
+${comparisonDialog}
 <script data-page-script></script>
 ` + foot;
   pages.push({ name: 'gear.html', path: '/gear', body: indexBody });

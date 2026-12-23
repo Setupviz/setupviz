@@ -6,7 +6,7 @@ import { lengths } from '../units.js';
 import { FIT_COLORS } from '../fit-words.js';
 import { sizeLine } from '../product-text.js';
 import { placePiece } from '../draw.js';
-import { showBuyAll } from '../client.js';
+import { shoppingList } from '../shopping.js';
 import { linkSetup, savedSetup, setupSig, dropMissing } from '../setup-source.js';
 import { summary, download } from '../setup-image.js';
 import { priceLabel, updatePrices } from '../prices.js';
@@ -73,7 +73,7 @@ if (!SV) {
     return '<div class="item"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:500">' + esc(s.name) + '</span><span style="font-size:12px;color:#8F8F8F">' + esc(dims) + '</span>' + (st[c].lvl ? '<span style="font-size:12px;color:#CFCFCF">' + esc(note) + '</span>' : '') + SV.measurementInfo(s) + (priceLabel ? priceLabel(s) : '') + SV.buyLine(s, 'share') + '</div><span class="dot" style="background:' + colors[st[c].lvl] + '" title="' + esc(st[c].msg) + '"></span></div>';
   }).join('');
   if (updatePrices) updatePrices(on.map(function(c){ return SV.get(c, S.pick[c]); }));
-  showBuyAll(document.getElementById('buyAll'), ['monitor', 'keyboard', 'mouse', 'pad'].filter(function(c){ return on.indexOf(c) >= 0; }).map(function(c){ return SV.get(c, S.pick[c]); }).filter(SV.forSale), 'share-cart');
+  shoppingList('share')(S.pick, st, two);
 
   var shortId = location.search.match(/[?&]id=([a-z2-9]{8})(?:&|$)/);
   var url = shortId && hasLink && !deskFallback ? new URL('/s/' + shortId[1], location.href).href : new URL('/share?s=' + code, location.href).href;

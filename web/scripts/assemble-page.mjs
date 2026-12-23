@@ -16,7 +16,7 @@ import { FIT_DESKS } from './desk-sizes.mjs';
 // request here makes the entire list jump when a filtered page is opened.
 const browseScript = { entry: 'pages/browse.js', deliver: 'inline', shared: [] };
 export const pageScripts = {
-  'gear.html': browseScript,
+  'gear.html': { ...browseScript, entry: 'pages/gear.js' },
   ...Object.fromEntries(FIT_DESKS.map(desk => ['fit/' + desk.slug + '-desk.html', browseScript])),
   'index.html': { entry: 'pages/home.js', deliver: 'after-first-frame', shared: ['entry-site.js'] },
   'builder.html': { entry: 'pages/builder.js', deliver: 'after-first-frame', shared: ['entry-site.js', 'entry-prices.js'] },

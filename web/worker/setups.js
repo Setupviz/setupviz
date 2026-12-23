@@ -10,7 +10,9 @@
 //   CLICKS              Analytics Engine dataset (already used by /go) for step counts
 
 // Counted from the page. Short links, publishing and votes are counted where they're stored.
-const EVENTS = ['setup_changed', 'share_link', 'save_image', 'try_click'];
+const EVENTS = ['setup_changed', 'share_link', 'save_image', 'try_click',
+  'shop_home', 'shop_builder', 'shop_share', 'compare_open',
+  'example_everyday', 'example_work', 'example_gaming', 'example_compact'];
 const DEMO_EVENTS = ['demo_open', 'demo_return_edit'];
 const ID_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
 const PAGE_SIZE = 24;

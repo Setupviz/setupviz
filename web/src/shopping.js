@@ -10,6 +10,9 @@ import { watchPaidLinks } from './referrals.js';
 const order = ['monitor', 'keyboard', 'mouse', 'pad'];
 const external = 'rel="sponsored nofollow noopener" target="_blank"';
 const arrow = ' <span aria-hidden="true">↗</span>';
+// Cached /data.js can predate the label helper used by a new page script.
+// Its product and cart link builders still work.
+const itemAction = typeof amazonAction === 'function' ? amazonAction : () => 'View on Amazon';
 
 export function shoppingList(from, demo){
   watchPaidLinks();
@@ -26,7 +29,7 @@ export function shoppingList(from, demo){
     const name = esc(item.name);
     const action = !available ? 'Unavailable' : !allowed ? 'Check fit' :
       '<a class="shop-price" ' + paidLinkAttrs(item.asin, place, demo) +
-        ' aria-describedby="shopPaid" aria-label="' + amazonAction(item) + ' for ' + name + ' (opens in a new tab)">Amazon' + arrow + '</a>';
+        ' aria-describedby="shopPaid" aria-label="' + itemAction(item) + ' for ' + name + ' (opens in a new tab)">Amazon' + arrow + '</a>';
     const warning = item.checkAvailability === 'offers' ? 'Check seller and condition before selecting' : 'Check availability before selecting';
     return '<li class="shop-row" data-fit="' + level + '">' +
       '<label><input type="checkbox" value="' + esc(item.id) + '"' + (checked ? ' checked' : '') + (allowed ? '' : ' disabled') + '>' +
@@ -72,7 +75,7 @@ export function shoppingList(from, demo){
       const source = count === 1 ? place : from + '-cart';
       link.href = count === 1 ? productUrl(asins[0], source) : cartUrl(asins, source);
       link.dataset.referral = referralPath(asins, source, demo);
-      link.innerHTML = (count === 1 ? amazonAction(items[0]) : 'Review ' + count + ' items on Amazon') + arrow;
+      link.innerHTML = (count === 1 ? itemAction(items[0]) : 'Review ' + count + ' items on Amazon') + arrow;
     }
     dialog.addEventListener('change', function(e){
       choices.set(e.target.value, e.target.checked);

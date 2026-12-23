@@ -251,6 +251,25 @@ async function shop(page) {
   await close();
 }
 
+// During a release an older shared registry can load before a new initializer.
+// Emulate its export list and check both the cart and the single-item path.
+async function cachedCatalog(page) {
+  await page.route(origin + '/data.js*', async route => {
+    const response = await route.fetch();
+    const body = await response.text() + '\ndelete window.SVModules["affiliate.js"].amazonAction;';
+    await route.fulfill({ response, body });
+  });
+  await page.goto(origin + '/home');
+  await page.locator('#demoBoard .piece.sel').waitFor();
+  await page.locator('[data-shop]').first().click();
+  const items = ['monitor','keyboard','mouse','pad'].map(c => SV.get(c, examples.everyday.pick[c]).asin);
+  const cart = page.locator('#buyAll');
+  await checkPaid(cart, items, 'home-cart', 'setupvizcart-20');
+  for (const box of (await page.locator('.shop-dialog input').all()).slice(1)) await box.uncheck();
+  await checkPaid(cart, [items[0]], 'home', 'setupvizbuilder-20');
+  assert.match(await cart.innerText(), /View on Amazon/);
+}
+
 // Intercept at the browser context, including the first request in each new
 // tab. Never navigate to Amazon or create artificial affiliate traffic.
 async function handoff() {
@@ -319,6 +338,7 @@ try {
     await shop(page);
     await page.goto(origin + '/compare/logitech-mx-keys-s-vs-mx-keys-mini');
     await checkScreen(page);
+    if (width === 390) await cachedCatalog(page);
     assert.deepEqual(errors, []);
     console.log('PASS size guides, comparisons, examples, selected items and accessibility @' + width);
     await page.close();

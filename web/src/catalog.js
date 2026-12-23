@@ -14,7 +14,7 @@
 //   g, grips, hands,                // mice: weight in grams, grip styles, hand sizes
 //   tagsSource,                     // 'editorial' when grips or hands are a judgment, not a maker spec
 //   retired,                        // true keeps the product for old links, and drops it from sale
-//   checkAvailability,              // start unchecked when the exact offer needs another stock check
+//   checkAvailability,              // true for uncertain stock or 'offers' for other sellers only. Both start unchecked.
 //   why, alt
 // }
 

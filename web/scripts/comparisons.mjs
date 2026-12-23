@@ -45,7 +45,7 @@ export function compareControl(cat, item, other, SV) {
   const { id, g, diagonalIn, base } = item;
   const w = item.dims.w, d = cat === 'monitor' ? item.d : item.dims.d;
   const info = { id, w, d, g, diagonalIn, base, h: item.dims?.h, type: SV.padLabels[item.kind],
-    against: other.id, asin: item.asin };
+    against: other.id, asin: item.asin, checkAvailability: item.checkAvailability };
   return `<button type="button" data-compare="${esc(JSON.stringify(info))}" aria-haspopup="dialog" aria-label="Compare ${esc(item.name)}" hidden>Compare</button>
     <template>${planArt(cat, item)}</template>`;
 }

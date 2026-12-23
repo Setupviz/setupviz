@@ -78,6 +78,11 @@ function referral(request, url, env, beacon) {
     const navigation = !beacon && headers.get('sec-fetch-mode') === 'navigate' && headers.get('sec-fetch-site') === 'same-origin';
     const activated = navigation && headers.get('sec-fetch-user') === '?1';
     const doubles = beacon ? [asins.length, 0, 0, 1] : [asins.length, Number(activated), Number(navigation)];
+    if (beacon) {
+      const first = url.searchParams.get('first') === '1';
+      const edited = from.startsWith('size-') && url.searchParams.get('edited') === '1';
+      doubles.push(Number(first), Number(edited));
+    }
     try { env?.CLICKS?.writeDataPoint({ blobs, doubles, indexes: [from] }); } catch {}
   }
   if (beacon) return new Response(null, { status: 204, headers: SEC });

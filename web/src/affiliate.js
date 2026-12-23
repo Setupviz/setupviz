@@ -11,6 +11,7 @@ export const AMAZON_TAGS = Object.freeze({
   product: 'setupvizgear-20', 'product-cart': 'setupvizgear-20',
   fit: 'setupvizgear-20', 'fit-gear': 'setupvizgear-20',
   compare: 'setupvizgear-20', guide: 'setupvizgear-20',
+  'size-pad': 'setupvizgear-20', 'size-keyboard': 'setupvizgear-20', 'size-mouse': 'setupvizgear-20',
   'home-cart': 'setupvizcart-20', 'builder-cart': 'setupvizcart-20', 'share-cart': 'setupvizcart-20',
 });
 
@@ -20,6 +21,12 @@ function tag(from){
 
 export function isAsin(value){
   return typeof value === 'string' && /^[A-Z0-9]{10}$/.test(value);
+}
+
+export function amazonAction(item, compact = false){
+  if (item.checkAvailability === 'offers') return compact ? 'Amazon offers' : 'See offers on Amazon';
+  if (item.checkAvailability) return compact ? 'Amazon listing' : 'Check availability on Amazon';
+  return compact ? 'Amazon price' : 'Check price on Amazon';
 }
 
 export function productUrl(asin, from){

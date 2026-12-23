@@ -212,6 +212,85 @@ test('catalog pages and redirects match their exact product, without contacting 
   }
 });
 
+test('size guide pages have direct model-specific US links, first-party counts and canonical routes', async () => {
+  const e = env();
+  const map = await (await call(e, '/sitemap.xml')).text();
+  const start = await (await call(e, '/home')).text();
+  const browse = await (await call(e, '/gear')).text();
+  for (const [cat, path, ids] of [
+    ['pad','/mouse-pad-size',['qcks','qckm','qckl']],
+    ['keyboard','/keyboard-size',['k380s','epf75','k120']],
+    ['mouse','/mouse-size',['m185','m650','mxm3s','mxmaster4','g203','g305','gpx2','da3','vv3p']],
+  ]) {
+    const route = await call(e, path);
+    assert.equal(route.status, 200);
+    const page = await route.text();
+    assert.ok(page.includes('rel="canonical" href="https://setupviz.com' + path + '"'));
+    const image = '/og-size-' + cat + '-v1.png';
+    assert.ok(page.includes('property="og:image" content="https://setupviz.com' + image + '"'));
+    assert.ok(page.includes('name="twitter:image" content="https://setupviz.com' + image + '"'));
+    const preview = await call(e, image);
+    assert.equal(preview.headers.get('content-type'), 'image/png');
+    const png = Buffer.from(await preview.arrayBuffer());
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+    assert.ok(map.includes(path + '</loc>'));
+    for (const hub of [start, browse]) assert.ok(hub.includes('href="' + path + '"'));
+    const expected = ids.map(id => SV.get(cat,id).asin + '?from=size-' + cat);
+    assert.deepEqual(paidLinks(page).sort(), expected.sort());
+    assert.match(page, /As an Amazon Associate I earn from qualifying purchases/);
+    for (const link of expected) assert.equal((await post(e, '/e/' + link)).status, 204);
+    for (const step of ['view','edit','copy']) {
+      const key = 'size_' + step + '_' + cat;
+      assert.equal((await post(e, '/e?n=' + key)).status, 204);
+      assert.deepEqual(e.points.at(-1).blobs, ['event', key]);
+    }
+  }
+  assert.equal((await post(e, '/e?n=size_view_mouse', null, {origin:'https://external.test'})).status, 403);
+  assert.equal((await post(e, '/e?n=size_edit_free_text')).status, 400);
+});
+
+test('old MSI links answer for the original monitor without offering it for sale', async () => {
+  const e = env();
+  const sitemap = await (await call(e, '/sitemap.xml')).text();
+  const catalog = await (await call(e, '/gear')).text();
+  for (const [id, other] of Object.entries({
+    msig32c4xs: 'msig32c4x', msimag255pxf: 'msimag255xf', msimegx: 'msimag341cqpqdoledx28',
+  })) {
+    const retired = SV.get('monitor', id);
+    const alternative = SV.get('monitor', other);
+    assert.ok(!SV.forSale(retired) && SV.forSale(alternative));
+    assert.equal(retired.w, alternative.w);
+    assert.ok(!catalog.includes('href="/gear/' + id + '"'));
+    const path = '/gear/' + id;
+    const page = await call(e, path);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.ok(sitemap.includes(path + '</loc>'));
+    assert.ok(html.includes('<h1>' + retired.name + '</h1>'));
+    assert.ok(html.includes('href="/gear/' + other + '"'));
+    assert.doesNotMatch(html, /data-referral=|href="\/builder\?try=/);
+    for (const d of FIT_DESKS) {
+      const tail = '-on-' + d.slug + '-desk';
+      const fit = '/fit/' + id + tail;
+      assert.ok(sitemap.includes(fit + '</loc>') && html.includes('href="' + fit + '"'));
+      const guide = await call(e, fit);
+      assert.equal(guide.status, 200);
+      const view = await guide.text();
+      assert.ok(view.includes('href="/fit/' + other + tail + '"'));
+      assert.ok(view.includes('Reference only') && !view.includes('try=monitor:' + id));
+      const layout = SV.decode(view.match(/href="\/builder\?s=([^"]+)"/)[1]).setup;
+      assert.equal(layout.pick.monitor, id);
+      assert.equal(layout.desk.w, d.w);
+      const status = SV.check(layout, String);
+      const permitted = ['keyboard','mouse','pad'].filter(c => layout.pick[c] && status[c].lvl < 2);
+      assert.deepEqual(paidLinks(view).sort(), permitted.map(c => SV.get(c, layout.pick[c]).asin + '?from=fit-gear').sort());
+      const list = await (await call(e, '/fit/' + d.slug + '-desk')).text();
+      assert.ok(!list.includes('href="' + fit + '"'));
+    }
+  }
+  assert.equal((await call(e, '/gear/old-unknown-model')).status, 404);
+});
+
 test('each fit list matches the committed gear and every smaller-pad option fits', async () => {
   const e = env();
   let options = 0;
@@ -255,7 +334,8 @@ test('buying guides compare one changed model and list both on the same desk', a
 test('only the configured tracking IDs reach Amazon for every active item and placement', async () => {
   const e = env();
   const groups = {
-    'setupvizgear-20': ['fit', 'fit-gear', 'product', 'product-cart', 'compare', 'guide'],
+    'setupvizgear-20': ['fit', 'fit-gear', 'product', 'product-cart', 'compare', 'guide',
+      'size-pad', 'size-keyboard', 'size-mouse'],
     'setupvizbuilder-20': ['home', 'builder', 'builder-list', 'fix'],
     'setupvizshare-20': ['share', 'share-list'],
     'setupvizcart-20': ['builder-cart', 'home-cart', 'share-cart'],
@@ -303,7 +383,13 @@ test('direct referral counts are same-origin, allowlisted, optional and never re
     ['item', 'share-list', 'B07CMS5Q6P', 'remote-work'],
     ['cart', 'builder-cart', 'B07CMS5Q6P,B098JPSVKY']
   ]);
-  assert.deepEqual(e.points.map(p => p.doubles), [[1,0,0,1],[2,0,0,1]]);
+  assert.deepEqual(e.points.map(p => p.doubles), [[1,0,0,1,0,0],[2,0,0,1,0,0]]);
+  const guide = '/e/B07CMS5Q6P?from=size-mouse';
+  await post(e, guide + '&first=1&edited=1');
+  await post(e, guide + '&edited=1');
+  await post(e, cart + '&first=1&edited=1');
+  assert.deepEqual(e.points.slice(2).map(p => p.doubles), [[1,0,0,1,1,1],[1,0,0,1,0,1],[2,0,0,1,1,0]]);
+  assert.deepEqual(e.points[2].blobs, ['item', 'size-mouse', 'B07CMS5Q6P']);
   assert.equal((await post({}, item)).status, 204);
   assert.equal((await post({ CLICKS: { writeDataPoint() { throw new Error('offline'); } } }, cart)).status, 204);
 });

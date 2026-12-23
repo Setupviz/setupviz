@@ -11,12 +11,16 @@
 import { createHash } from 'node:crypto';
 import { bundle } from './bundle.mjs';
 import { FIT_DESKS } from './desk-sizes.mjs';
+import { sizeGuides } from '../src/sizing.js';
 
 // Restore URL filters as soon as the static list is parsed. Waiting on another
 // request here makes the entire list jump when a filtered page is opened.
 const browseScript = { entry: 'pages/browse.js', deliver: 'inline', shared: [] };
 export const pageScripts = {
   'gear.html': { ...browseScript, entry: 'pages/gear.js' },
+  ...Object.fromEntries(Object.values(sizeGuides).map(({ path }) => [
+    path.slice(1) + '.html', { entry: 'pages/size.js', deliver: 'inline', shared: [] },
+  ])),
   ...Object.fromEntries(FIT_DESKS.map(desk => ['fit/' + desk.slug + '-desk.html', browseScript])),
   'index.html': { entry: 'pages/home.js', deliver: 'after-first-frame', shared: ['entry-site.js'] },
   'builder.html': { entry: 'pages/builder.js', deliver: 'after-first-frame', shared: ['entry-site.js', 'entry-prices.js'] },

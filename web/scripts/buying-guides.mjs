@@ -2,6 +2,7 @@
 // code and link to those exact layouts, including each piece's position.
 import { examples } from '../src/examples.js';
 import { esc } from '../src/html.js';
+import { amazonAction } from '../src/affiliate.js';
 import { guides } from './guide-data.mjs';
 import { head, foot, inch, cm, ogSetup, breadcrumbs, faq } from './gear-pages.mjs';
 import { fitDrawing } from './fit-pages.mjs';
@@ -31,11 +32,12 @@ function layouts(SV, IMG, g) {
 
 function card(SV, row) {
   const { item, name, label, art, code } = row;
+  const action = amazonAction(item, true);
   return `<section class="guide-choice">
     <h2>${esc(name)}</h2>
     <a class="guide-art" aria-label="Edit ${esc(label)}" href="/builder?s=${code}">${art}</a>
     <span>${pair(item.w,item.d)}${item.g ? ' · ' + item.g + ' g' : ''}</span>
-    <a class="pill price-button" ${SV.paidLinkAttrs(item.asin, 'guide')} aria-describedby="guidePaid" aria-label="Amazon price for ${esc(item.name)} (opens in a new tab)">Amazon price <span aria-hidden="true">↗</span></a>
+    <a class="pill price-button" ${SV.paidLinkAttrs(item.asin, 'guide')} aria-describedby="guidePaid" aria-label="${action} for ${esc(item.name)} (opens in a new tab)">${action} <span aria-hidden="true">↗</span></a>
     <a href="/builder?s=${code}" aria-label="Edit layout with ${esc(item.name)}">Edit layout →</a>
   </section>`;
 }

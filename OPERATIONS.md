@@ -18,12 +18,28 @@ The browser sends a separate first-party count for a click, tap, middle click or
 ```sql
 SELECT blob2 AS placement, blob1 AS link_type,
        SUM(double4 * _sample_interval) AS direct_clicks,
+       SUM(double5 * _sample_interval) AS first_clicks_per_page,
+       SUM(double6 * _sample_interval) AS clicks_after_guide_edit,
        SUM(double3 * _sample_interval) AS legacy_navigations,
        SUM(double2 * _sample_interval) AS legacy_gestures
 FROM setupviz_clicks
 WHERE blob1 IN ('item', 'cart') AND timestamp >= NOW() - INTERVAL '7' DAY
 GROUP BY placement, link_type
 ORDER BY direct_clicks DESC
+FORMAT JSON
+```
+
+The size guides have three placements, `size-pad`, `size-keyboard` and `size-mouse`. They use the existing US gear tracking ID. A first click is the first paid link activation in a loaded document. Reloads and new tabs start fresh. An edited click follows a trusted size, example or mouse selection on that guide. These fields are zero on older records. Neither field identifies visitors or attributes Amazon orders to a particular guide.
+
+Use the Analytics Engine SQL API for these queries. A guide view counts after four continuous foreground seconds or an earlier interaction with a link or button or a valid edit. Edits count once per document. Copy counts are attempts and can repeat. Inputs and copied fragments stay out of the event data.
+
+```sql
+SELECT blob2 AS step, SUM(_sample_interval) AS total
+FROM setupviz_clicks
+WHERE blob1 = 'event' AND blob2 LIKE 'size_%'
+  AND timestamp >= NOW() - INTERVAL '7' DAY
+GROUP BY step
+ORDER BY step
 FORMAT JSON
 ```
 

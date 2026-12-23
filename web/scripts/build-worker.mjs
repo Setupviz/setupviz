@@ -95,8 +95,9 @@ for (const name of [...sources.keys(), ...generated.keys()]) {
     const html = body.toString().replace(/(src|href)="(\/[^"]+)"/g, (match, attr, url) =>
       assetUrls.has(url) ? `${attr}="${assetUrls.get(url)}"` : match);
     const page = assemblePage(name, html, html.includes('data-shop') ? sharedStyles + shoppingStyles : sharedStyles);
-    const paid = html.includes('data-referral=') || html.includes('data-shop') || html.includes('data-compare=');
-    body = Buffer.from(paid ? page.html.replace('</body>',
+    // Interactive pages register the listener with their existing script,
+    // after first paint. Only static articles need a separate script.
+    body = Buffer.from(html.includes('data-referral=') ? page.html.replace('</body>',
       `<script defer src="${assetUrls.get('/referrals.js')}"></script></body>`) : page.html);
     for (const [file, code] of page.files) serve(file, Buffer.from(code));
   }

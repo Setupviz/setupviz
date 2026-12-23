@@ -5,12 +5,14 @@ import { FIT_WORDS } from './fit-words.js';
 import { cartUrl, productUrl, isAsin, paidLinkAttrs, referralPath } from './affiliate.js';
 import { esc } from './html.js';
 import { track } from './client.js';
+import { watchPaidLinks } from './referrals.js';
 
 const order = ['monitor', 'keyboard', 'mouse', 'pad'];
 const external = 'rel="sponsored nofollow noopener" target="_blank"';
 const arrow = ' <span aria-hidden="true">↗</span>';
 
 export function shoppingList(from, demo){
+  watchPaidLinks();
   const buttons = document.querySelectorAll('[data-shop]');
   const choices = new Map();
   let rows = [];

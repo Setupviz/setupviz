@@ -3,8 +3,10 @@
 import { rows } from './browse.js';
 import { esc } from '../html.js';
 import { paidLinkAttrs } from '../affiliate.js';
+import { watchPaidLinks } from '../referrals.js';
 import { track, copySetupLink } from '../client.js';
 
+watchPaidLinks();
 const items = new Map();
 const dialog = document.querySelector('.comparison');
 const selects = Array.from(dialog.querySelectorAll('select'));

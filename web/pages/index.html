@@ -22,6 +22,34 @@
 <style>
 .wrap{max-width:var(--sv-content);margin:0 auto;padding:0 24px;box-sizing:border-box}
 section{scroll-margin-top:calc(var(--sv-bar) + 8px)}
+/* Avoid laying out the whole walkthrough before the first frame. Reserve
+   space for jump links and remember each section's height once measured. */
+@media screen{
+  main > section,footer{content-visibility:auto}
+  .steps{contain-intrinsic-block-size:auto 1150px}
+  .start{contain-intrinsic-block-size:auto 410px}
+  .checks{contain-intrinsic-block-size:auto 550px}
+  .money{contain-intrinsic-block-size:auto 200px}
+  footer{contain-intrinsic-block-size:auto 420px}
+}
+@media(max-width:820px){
+  .steps{contain-intrinsic-block-size:auto 1580px}
+  .start{contain-intrinsic-block-size:auto 790px}
+  .checks{contain-intrinsic-block-size:auto 740px}
+  footer{contain-intrinsic-block-size:auto 560px}
+}
+@media(max-width:520px){
+  .checks{contain-intrinsic-block-size:auto 1190px}
+  footer{contain-intrinsic-block-size:auto 660px}
+}
+/* Draw the footprints immediately. Load the detailed keys and mouse with
+   the interactive demo. Script-free browsers get the full artwork directly. */
+@media(scripting:enabled){
+  body:has(#demoBoard[inert]) :is(.b-kb,.b-mouse){background-image:none}
+}
+@media(scripting:none){
+  .story .demo-controls,.story .hint{display:none}
+}
 /* Keep the drawing and primary actions together on laptop screens. */
 .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 32px;padding:40px 0 28px}
 .hero h1{margin:0;font-size:clamp(32px,4.8vw,62px);line-height:1.08;font-weight:400;letter-spacing:-.035em}
@@ -215,9 +243,9 @@ footer{border-top:1px solid var(--line)}
             <div class="win-bar"><i></i><i></i><i></i><span>Example desk · 55.1 × 27.6 in</span></div>
             <div class="mini">
               <div class="mini-desk">
-                <div class="demo-controls"><label for="demoKeyboard">Try a keyboard</label><select id="demoKeyboard"><option value="k75">Compact · MX Mechanical Mini</option><option value="full">Full size · MX Keys S</option></select><button type="button" id="resetDemo" disabled>Reset demo</button></div>
+                <div class="demo-controls"><label for="demoKeyboard">Try a keyboard</label><select id="demoKeyboard" disabled><option value="k75">Compact · MX Mechanical Mini</option><option value="full">Full size · MX Keys S</option></select><button type="button" id="resetDemo" disabled>Reset demo</button></div>
                 <div class="cap"><span>Width 55.1 in</span><span>Depth 27.6 in</span></div>
-                <div class="board desk-dots" id="demoBoard" role="group" aria-label="Desk from above. Drag a piece, or use the arrow keys.">
+                <div class="board desk-dots" id="demoBoard" inert role="group" aria-label="Desk from above. Drag a piece, or use the arrow keys.">
                   <button type="button" class="piece b-mon st-1" data-cat="monitor" style="left:28.21%;top:2.86%;width:43.64%;height:28.57%" aria-label="Dell 27 Plus QHD (S2725DS), fits. Drag to move."><svg class="monitor-plan" aria-hidden="true" viewBox="0 0 611 200" preserveAspectRatio="none"><polygon class="stand-outline" points="193.9,20 417.1,20 427.02,25.4 429.5,34.4 429.5,185.6 427.02,194.6 417.1,200 193.9,200 183.98,194.6 181.5,185.6 181.5,34.4 183.98,25.4"/><path class="stand-post" d="M305.5 52.4 V140"/><path class="panel-housing" d="M0 140 Q305.5 140 611 140 l0 -7 Q470.47 81.19 305.5 81.19 Q140.53 81.19 0 133 Z"/><path class="panel-face" d="M0 140 Q305.5 140 611 140"/></svg></button>
                   <button type="button" class="piece b-pad st-3" data-cat="pad" style="left:58.57%;top:38.57%;width:32.14%;height:57.14%" aria-label="SteelSeries QcK Heavy Large, fits. Drag to move."></button>
                   <button type="button" class="piece b-kb st-2" data-cat="keyboard" style="left:27.14%;top:62.86%;width:22.36%;height:18.86%" aria-label="Logitech MX Mechanical Mini, fits. Drag to move."></button>

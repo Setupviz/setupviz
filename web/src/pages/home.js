@@ -88,3 +88,5 @@ reset.onclick = function(){
 };
 keyboard.value = pick.keyboard;
 paint();
+keyboard.disabled = false;
+board.removeAttribute('inert');

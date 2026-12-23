@@ -113,6 +113,7 @@ export function deferUntilFirstFrame(html, page, initUrl) {
       hint.setAttribute('role', 'alert');
       hint.textContent = "The interactive preview didn't load. Refresh to try again.";
       document.querySelectorAll('.story button, .story select').forEach(function (el) { el.disabled = true; });
+      document.getElementById('demoBoard').removeAttribute('inert');
       return;
     }
     error.hidden = false;

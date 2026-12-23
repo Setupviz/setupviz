@@ -44,6 +44,25 @@ console.log(`${pass ? 'PASS' : 'FAIL'} ${asset} aborted skel=${state.skel} slots
 allPassed &&= pass;
 await page.close();
 }
+// A choice made before the demo installs its handlers would be lost.
+{
+  const page = await browser.newPage();
+  let resume;
+  const pending = new Promise(resolve => { resume = resolve; });
+  await page.route(url => url.pathname === '/data.js', async route => {
+    await pending;
+    await route.continue();
+  });
+  await page.goto(`http://127.0.0.1:${PORT}/home`, { waitUntil: 'domcontentloaded' });
+  const keyboard = page.locator('#demoKeyboard'), board = page.locator('#demoBoard');
+  const paused = await keyboard.isDisabled() && await board.getAttribute('inert') !== null;
+  resume();
+  await board.locator('.piece.sel').waitFor();
+  const ok = paused && await keyboard.isEnabled() && await board.getAttribute('inert') === null;
+  console.log(`${ok ? 'PASS' : 'FAIL'} demo controls wait for the interactive desk`);
+  allPassed &&= ok;
+  await page.close();
+}
 for (const [path, asset, selector] of [
   ['/home', 'data.js', '.story [role="alert"]'],
   ['/share', 'data.js', 'main [role="alert"]'],

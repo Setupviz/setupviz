@@ -10,6 +10,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runSite } from '../bundle.mjs';
 import { deskField } from '../../src/desk.js';
+import { examples } from '../../src/examples.js';
+import { guides } from '../guide-data.mjs';
+import { FIT_DESKS } from '../desk-sizes.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'dist', 'worker-setups-test.js');
@@ -147,6 +150,132 @@ test('demo counts accept only known audiences and preserve normal affiliate attr
     ['event', 'demo_return_edit', 'first-setup'], ['item', 'builder', 'B0F1H325FN', 'gaming'],
     ['item', 'builder', 'B0F1H325FN'],
   ]);
+});
+
+test('cached share pages can still build their cart using the latest site bundle', async () => {
+  const script = await (await call(env(), '/data.js?v=previous')).text();
+  const { showBuyAll } = runSite(script).SVModules['client.js'];
+  const link = {
+    setAttribute(k, v) { this[k] = v; },
+    removeAttribute(k) { delete this[k]; }
+  };
+  showBuyAll(link, [SV.get('keyboard', 'full'), SV.get('mouse', 'da3')], 'share-cart');
+  assert.equal(link.href, '/go/cart?a=B0BKW3LB2B,B0B6XTDJS1&from=share-cart');
+  showBuyAll(link, [{}], 'share-cart');
+  assert.equal(link.href, undefined);
+  assert.equal(link['aria-disabled'], 'true');
+});
+
+test('each featured layout clears all fit checks with four distinct, sourced products', () => {
+  for (const { w, d, pick } of Object.values(examples)) {
+    const desk = { w, d };
+    const items = SV.cats.map(c => SV.get(c, pick[c]));
+    assert.ok(items.every(item => SV.forSale(item) && item.asin && item.dimsSource));
+    assert.equal(new Set(items.map(item => item.asin)).size, 4);
+    const fit = SV.check({ desk, pick, pos: SV.layout(desk, pick) }, String);
+    assert.ok(SV.cats.every(c => fit[c].lvl === 0));
+  }
+});
+
+test('catalog pages and redirects match their exact product, without contacting Amazon', async () => {
+  const e = env();
+  const active = Object.values(SV.catalog).flat().filter(SV.forSale);
+  assert.equal(new Set(active.map(p => p.id)).size, active.length);
+  assert.equal(new Set(active.map(p => p.asin)).size, active.length);
+  assert.deepEqual([...SV.padTry].sort(), [...SV.catalog.pad].filter(SV.forSale).map(p => p.id).sort());
+  for (const item of active) {
+    assert.match(item.asin, /^[A-Z0-9]{10}$/);
+    assert.match(item.dimsSource, /^https:\/\//);
+    assert.ok(item.w > 0 && item.d > 0 && item.dims.w > 0 && item.dims.d > 0);
+    const html = await (await call(e, '/gear/' + item.id)).text();
+    const link = '/go/' + item.asin + '?from=product';
+    assert.ok(html.includes('href="' + link + '"'), item.name);
+    const redirect = await call(e, link);
+    assert.equal(redirect.status, 302);
+    assert.equal(redirect.headers.get('location'), 'https://www.amazon.com/dp/' + item.asin + '?tag=setupvizgear-20');
+    assert.equal(redirect.headers.get('cache-control'), 'no-store');
+  }
+});
+
+test('each fit list matches the committed gear and every smaller-pad option fits', async () => {
+  const e = env();
+  let options = 0;
+  for (const desk of FIT_DESKS) for (const item of SV.catalog.monitor.filter(SV.forSale)) {
+    const path = '/fit/' + item.id + '-on-' + desk.slug + '-desk';
+    const html = await (await call(e, path)).text();
+    const [original, alternative] = [...html.matchAll(/href="\/builder\?s=([^"]+)"/g)].map(m => SV.decode(m[1]).setup);
+    const st = SV.check(original, String);
+    assert.equal(original.pick.monitor, item.id);
+    const expected = [...SV.cats].filter(c => original.pick[c] && st[c].lvl < 2)
+      .map(c => SV.get(c, original.pick[c]).asin + '?from=' + (c === 'monitor' ? 'fit' : 'fit-gear'));
+    assert.deepEqual([...html.matchAll(/href="\/go\/([^"]+)"/g)].map(m => m[1]).sort(), expected.sort(), path);
+    if (!alternative) continue;
+    options++;
+    for (const cat of ['monitor', 'keyboard', 'mouse']) assert.equal(alternative.pick[cat], original.pick[cat]);
+    assert.deepEqual(alternative.desk, original.desk);
+    assert.notEqual(alternative.pick.pad, original.pick.pad);
+    const result = SV.check(alternative, String);
+    assert.ok(SV.cats.every(c => result[c].lvl === 0), path);
+  }
+  assert.ok(options > 0);
+});
+
+test('buying guides compare one changed model and list both on the same desk', async () => {
+  const e = env();
+  const sitemap = await (await call(e, '/sitemap.xml')).text();
+  for (const g of guides) {
+    const path = '/compare/' + g.slug;
+    assert.ok(sitemap.includes('https://setupviz.com' + path + '</loc>'));
+    const html = await (await call(e, path)).text();
+    const tokens = new Set([...html.matchAll(/href="\/builder\?s=([^"]+)"/g)].map(m => m[1]));
+    const setups = [...tokens].map(code => SV.decode(code).setup);
+    assert.equal(setups.length, 2);
+    assert.deepEqual(setups[0].desk, setups[1].desk);
+    assert.deepEqual([...SV.cats].filter(c => setups[0].pick[c] !== setups[1].pick[c]), [g.cat]);
+    assert.deepEqual(setups.map(s => s.pick[g.cat]), g.ids);
+    for (const id of g.ids) assert.ok(html.includes('/go/' + SV.get(g.cat, id).asin + '?from=guide'));
+  }
+});
+
+test('a user-activated referral is distinct from a raw request or a preload', async () => {
+  const e = env();
+  const url = '/go/B07CMS5Q6P?from=compare';
+  const headers = { 'sec-fetch-user': '?1', 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-origin' };
+  await call(e, url, { method: 'HEAD' });
+  for (const header of ['purpose', 'sec-purpose', 'x-moz'])
+    await call(e, url, { headers: { ...headers, [header]: 'prefetch' } });
+  assert.equal((await call(e, url, { method: 'POST' })).status, 405);
+  assert.equal(e.points.length, 0);
+  await call(e, url);
+  await call(e, url, { headers: { ...headers, 'sec-fetch-site': 'cross-site' } });
+  const active = await call(e, url, { headers });
+  assert.match(active.headers.get('location'), /tag=setupvizgear-20$/);
+  await call(e, url, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-origin' } });
+  assert.deepEqual(e.points.map(p => p.doubles), [[1,0,0],[1,0,0],[1,1,1],[1,0,1]]);
+  assert.deepEqual(e.points[2].blobs, ['item', 'compare', 'B07CMS5Q6P']);
+});
+
+test('shopping lists preserve placement, exact selection and approved demo audience', async () => {
+  const e = env();
+  for (const from of ['home', 'builder', 'share']) {
+    const event = await post(e, '/e?n=shop_' + from);
+    assert.equal(event.status, 204);
+    const route = SV.cartLink(['B07CMS5Q6P', 'B098JPSVKY'], from + '-cart', 'gaming');
+    const result = await call(e, route);
+    const url = new URL(result.headers.get('location'));
+    assert.equal(url.origin, 'https://www.amazon.com');
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+      AssociateTag: 'setupvizcart-20', 'ASIN.1': 'B07CMS5Q6P', 'Quantity.1': '1',
+      'ASIN.2': 'B098JPSVKY', 'Quantity.2': '1'
+    });
+    assert.deepEqual(e.points.at(-1).blobs, ['cart', from + '-cart', 'B07CMS5Q6P,B098JPSVKY', 'gaming']);
+  }
+  const before = e.points.length;
+  for (const bad of ['', 'B07CMS5Q6P,', 'unknown', 'B07CMS5Q6P,B07CMS5Q6P', 'B098JPSVKY,bad'])
+    assert.equal((await call(e, '/go/cart?a=' + bad)).status, 404);
+  assert.equal(e.points.length, before);
+  const single = await call(e, SV.amazonLink('B07CMS5Q6P', 'share-list'));
+  assert.match(single.headers.get('location'), /tag=setupvizshare-20$/);
 });
 
 test('fit pages exist, answer the question, and are in the sitemap', async () => {

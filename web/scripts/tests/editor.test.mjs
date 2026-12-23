@@ -64,6 +64,22 @@ test('catalog search accepts model codes, punctuation and reordered names', () =
   assert.equal(matchProduct('MX keys')(kb), false);
 });
 
+test('catalog discovery matches the intended use, connection and keyboard layout', () => {
+  const matches = (cat, id, q) => matchProduct(q)(productTerms(cat, get(cat, id)));
+  assert.ok(matches('mouse', 'g305', 'gaming wireless mouse'));
+  assert.ok(!matches('mouse', 'g305', 'wired mouse'));
+  assert.ok(matches('mouse', 'g203', 'wired mouse'));
+  assert.ok(!matches('mouse', 'g203', 'wireless mouse'));
+  assert.ok(matches('monitor', 'mon34', 'ultrawide'));
+  assert.ok(matches('keyboard', 'mx-keys-mini', 'compact work keyboard'));
+  assert.ok(matches('keyboard', 'full', 'keyboard with number pad'));
+  assert.ok(matches('keyboard', 'wave-keys', 'numeric keypad'));
+  assert.ok(!matches('keyboard', 'g515', 'number pad'));
+  assert.ok(matches('keyboard', 'g515', 'keyboard without a numpad'));
+  assert.ok(!matches('keyboard', 'full', 'no number pad'));
+  assert.ok(!matches('keyboard', 'k75', 'mouse'));
+});
+
 test('temporary desks only carry valid dimensions, units and answers', () => {
   const trial = { mode: 'trial', w: 1355, d: 730, unit: 'cm', answers: { grip: '', hand: 'small', use: 'work' } };
   assert.deepEqual(readPlan(planHash(trial)), trial);

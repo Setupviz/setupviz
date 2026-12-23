@@ -25,5 +25,5 @@ export function measurementInfo(item){
 export function buyLine(item, from, demo){
   if (!forSale(item)) return '<p class="unavail">Not currently available</p>';
   if (!item.asin) return '<a class="amz" href="https://www.amazon.com/s?k=' + encodeURIComponent(item.name) + '" rel="noopener" target="_blank">Find this model on Amazon</a>';
-  return '<p class="paid">Paid link · We may earn a commission.</p><a class="amz" href="' + esc(amazonLink(item.asin, from || 'builder', demo)) + '" rel="sponsored nofollow noopener" target="_blank" aria-label="See today\'s price on Amazon (opens in a new tab)">See today\'s price on Amazon</a>';
+  return '<a class="amz" href="' + esc(amazonLink(item.asin, from || 'builder', demo)) + '" rel="sponsored nofollow noopener" target="_blank" aria-label="Check price on Amazon for ' + esc(item.name) + ' (opens in a new tab)">Check price on Amazon <span aria-hidden="true">↗</span></a><p class="paid">Paid link · We may earn a commission.</p>';
 }

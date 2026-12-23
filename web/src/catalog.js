@@ -30,7 +30,6 @@ export const idAlias = { woot60: 'hv3m' };
 export const preferences = {
   monitor: {
     default: ['mon27', 'xg27acs'],
-    // No verified ultrawide yet. This stays its own list so a later swap is a one-line data change.
     wide: ['mon34', 'xg27acs'],
     shallow: ['mon24']
   },
@@ -56,4 +55,4 @@ export const preferences = {
 };
 // Decision 13. Rule 2 tries the desk's short list, then these ids. This is the only pad-order list;
 // callers read it through activePads(), so a retired pad drops out everywhere.
-export const padOrder = ['cloth', 'clothm', 'mat', 'glass', 'qckm', 'g640', 'g840', 'gigv2xxl', 'mm350xl', 'honeacexxl', 'sp004a', 'hienxl', 'zgsriii', 'zgsrsebi', 'zgsrseorange', 'zhsriii', 'zhsrseorange', 'zhsrserougeii', 'zhtr', 'emb', 'emc'];
+export const padOrder = ['cloth', 'clothm', 'mat', 'glass', 'qckm', 'g640', 'g840', 'gigv2xxl', 'mm350xl', 'honeacexxl', 'sp004a', 'hienxl', 'zgsriii', 'zgsrsebi', 'zgsrseorange', 'zhsriii', 'zhsrseorange', 'zhsrserougeii', 'zhtr', 'emb', 'emc', 'qcks', 'qckl', 'g240', 'studio-mat', 'mm300'];

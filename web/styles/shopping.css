@@ -1,0 +1,54 @@
+/* Included with the first frame only on pages that offer a shopping list. */
+[data-shop],.shop-foot a{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:32px;padding:0 14px;border:none;border-radius:8px;background:#BBDFF6;color:#112530;font:500 13px/1.35 var(--font);cursor:pointer}
+[data-shop]:hover:not(:disabled),.shop-foot a[href]:hover{background:#DAF0FF;color:#112530}
+[data-shop]:disabled,.shop-foot a[aria-disabled]{background:var(--raise);color:#ACACAC;cursor:default}
+[data-shop] span{display:inline-grid;place-items:center;width:19px;height:19px;font-size:12px;background:rgba(16,38,52,.11);border-radius:6px;font-variant-numeric:tabular-nums}
+[data-shop] span:empty{visibility:hidden}
+:is(aside,.right) [data-shop]{min-height:42px;font-size:14px}
+:is(.slot,.item) a.amz{gap:5px;align-self:flex-start;color:#BBDFF6;font-size:13px;font-weight:500;text-decoration:none;min-height:32px;line-height:18px}
+:is(.slot,.item) a.amz:hover{color:#DAF0FF;text-decoration:underline}
+:is(.slot,.item) p.paid{color:#A3A3A3}
+body:has(.shop-dialog[open]){overflow:hidden}
+.shop-dialog{width:min(530px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--line-2);border-radius:18px;box-shadow:0 24px 80px #0009}
+.shop-dialog::backdrop{background:rgba(5,7,9,.72);backdrop-filter:blur(5px)}
+.shop-body{padding:16px 24px 20px}
+.shop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);position:sticky;top:0;z-index:1}
+.shop-head h2{margin:0;font:500 23px/1.2 var(--font);letter-spacing:-.025em}
+.shop-head button{display:grid;place-items:center;flex:none;width:44px;height:44px;background:none;border:0;border-radius:10px;color:#CCC;font:400 25px/1 var(--font);cursor:pointer}
+.shop-head button:hover{background:var(--raise);color:white}
+.shop-body p{margin:4px 0;font:400 14px/1.5 var(--font);color:#CCC}
+.shop-body .shop-warning{margin:10px 0;color:#F5C542}
+.shop-body #shopPaid,.shop-foot p{font-size:12px;color:#ADADAD}
+.shop-body ul{margin:16px 0;padding:0;list-style:none;border-top:1px solid var(--line-2)}
+.shop-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:14px;line-height:1.4}
+.shop-row label{display:flex;gap:12px;align-items:center;min-width:0;align-self:stretch;flex:1;cursor:pointer;padding:6px 0}
+.shop-row input{margin:0;accent-color:#BBDFF6;width:18px;height:18px;flex:none;cursor:pointer}
+.shop-row label:has(:disabled),.shop-row input:disabled{cursor:default}
+.shop-row strong{display:block;overflow-wrap:anywhere;font-weight:500;margin:2px 0}
+.shop-meta{display:block;color:#ADADAD;font-size:12px}
+.shop-meta span{color:#5BE38A}
+.shop-row[data-fit="1"] .shop-meta span{color:#F5C542}
+.shop-row[data-fit="2"] .shop-meta span{color:#FF8577}
+.shop-links{display:flex;flex-direction:column;align-items:flex-end;font-size:13px;color:#ADADAD}
+.shop-links a{display:flex;gap:4px;align-items:center;justify-content:flex-end;min-width:44px;min-height:32px;color:#CCC}
+.shop-links a:hover{text-decoration:underline;text-underline-offset:3px}
+.shop-links .shop-price{font-weight:500;color:#BBDFF6}
+.shop-foot{display:flex;flex-direction:column;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.shop-foot a{min-height:46px;padding-block:8px;font-size:15px;text-align:center}
+.shop-foot p{margin:0;text-align:center}
+@media(pointer:coarse){
+  [data-shop],:is(.slot,.item) a.amz,.shop-links a{min-height:44px}
+}
+@media(max-width:540px){
+  .shop-body{padding:8px 16px 16px}
+  .shop-row{padding:2px 0}
+  .shop-row label{gap:10px}
+  .shop-head h2{font-size:20px}
+}
+@media(scripting:none){[data-shop]{display:none}}
+@media(prefers-reduced-motion:no-preference){
+  .shop-dialog[open]{animation:shop-in .18s ease-out}
+  .shop-links .shop-price span,.amz span{transition:transform .18s ease-out}
+  .shop-links .shop-price:hover span,.amz:hover span{transform:translate(2px,-2px)}
+}
+@keyframes shop-in{from{transform:translateY(10px) scale(.99)}to{transform:none}}

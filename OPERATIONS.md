@@ -7,6 +7,26 @@
 - Amazon pricing stays off unless `AMAZON_PRICING_ENABLED` is exactly `true`, credentials exist, and `PRICE_RATE_LIMITER` is usable. Missing/broken limiters fail closed; rejected requests return 429 with a 60-second Retry-After. Upstream requests have five-second timeouts. Fixed diagnostic events omit request data and credentials.
 - Weekly Dependabot updates cover npm and Actions. Push/PR/weekly checks include npm audit, browser tests and pricing unit tests. Daily live desktop/mobile smoke checks detect JavaScript errors and missing fit/source disclosures. GitHub Actions notifications must be enabled by the owner; this is periodic detection, not real-time error monitoring or an uptime guarantee.
 
+## Measuring Amazon referrals
+
+The shopping list emits `shop_home`, `shop_builder` or `shop_share` on open. The comparison tool emits `compare_open` and homepage example changes emit `example_*`. These are aggregate events in `setupviz_clicks`. A visitor can trigger each event multiple times.
+
+The following Analytics Engine query groups item and cart requests by the link's location. The redirect skips HEAD and explicit prefetch and prerender requests. The navigation count includes same-origin browser navigations. The activated count is a subset that also reports a user gesture. WebKit can omit the gesture header. Automated requests can imitate these headers. Earlier releases did not record these two fields.
+
+```sql
+SELECT blob2 AS placement,
+       SUM(_sample_interval) AS requests,
+       SUM(double3 * _sample_interval) AS navigations,
+       SUM(double2 * _sample_interval) AS activated
+FROM setupviz_clicks
+WHERE blob1 IN ('item', 'cart') AND timestamp >= NOW() - INTERVAL '7' DAY
+GROUP BY placement
+ORDER BY navigations DESC
+FORMAT JSON
+```
+
+Check orders and commissions in Amazon Associates by tracking ID over the same dates. Several placements share a tracking ID. The homepage and builder use the builder ID, shared lists use the share ID, and fit, product and comparison links use the gear ID. Multi-item shopping lists use the cart ID.
+
 ## Before enabling Amazon pricing
 
 Do not enable solely by adding credentials. Confirm Amazon API/affiliate eligibility, permitted display/caching rules, product mapping and required disclosures. Configure and verify a Cloudflare rate limiting binding named `PRICE_RATE_LIMITER` (suggested initial limit 10 requests/60 seconds per IP), load-test caching/upstream request volume and verify billing limits. The binding limiter is per Cloudflare location and permissive/approximate, not a global quota or spending cap. The deploy script preserves existing ratelimit bindings; it does not create one. No binding or Amazon access was provisioned in this change.

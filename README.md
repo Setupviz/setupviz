@@ -23,7 +23,7 @@ python3 -m unittest discover tests -v
 | `public/` | Images, favicons, `fonts/`, `robots.txt` and `sitemap.xml`, served at the same path. |
 | `src/` | Shared code as ES modules, bundled for the pages and the Worker (below). |
 | `worker/` | The Worker's own code: routing and headers (`router.js`), short links and the gallery (`setups.js`), Amazon prices (`prices.js`). |
-| `scripts/` | Build (`build-worker.mjs`, `bundle.mjs`, `assemble-page.mjs`, the generated gear, fit and gallery pages), deploy, tests and browser checks. |
+| `scripts/` | Build, deployment, tests and browser checks. The build generates the gear, fit, comparison and gallery pages. Edit the comparison pairs and advice in `scripts/guide-data.mjs`. |
 
 The build serves every file in `pages/`, `styles/` and `public/` without a hand-kept list, so adding an image is just adding the file.
 
@@ -35,6 +35,7 @@ Imports run one way: data, then rules, then layout and picks, then browser code.
 | --- | --- |
 | `catalog/monitors.js`, `keyboards.js`, `pads.js`, `mice.js` | The products, one per line. **Add or retire a product here.** |
 | `catalog.js` | The catalog by category, and the ordered pick lists. |
+| `examples.js`, `search.js` | The editable homepage layouts and the search terms shared by the catalog, fit guides and builder. |
 | `desk.js` | Desk size limits, reading typed sizes, showing lengths. |
 | `products.js` | Looking products up, and the words for categories and answers. |
 | `links.js` | Paid links and the measurement-source note. |
@@ -45,7 +46,9 @@ Imports run one way: data, then rules, then layout and picks, then browser code.
 | `recommend.js`, `fix-swap.js` | Our picks for a person's answers and desk, and the one-swap fix. |
 | `usage.js`, `share.js` | Desk area used, and share-link encoding. |
 | `html.js`, `units.js`, `fit-words.js`, `product-text.js` | Escaping, lengths in the visitor's unit, the Fits/Tight/Won't fit colours and words, and product size lines. |
-| `draw.js`, `client.js`, `setup-image.js`, `prices.js`, `setup-source.js` | Browser code: drawing pieces and monitors, step counts, link copying and the buy-all link, setup pictures, Amazon prices, and which setup a page shows (link, saved or our picks). |
+| `draw.js`, `client.js`, `setup-image.js`, `prices.js`, `setup-source.js` | Desk drawings, step counts, link copying, setup pictures, Amazon prices and the choice of layout to display. |
+| `shopping.js` | The shopping list shared by the homepage, builder and shared layouts. Checks fit and selects item or cart links for the chosen products. |
+| `pages/browse.js`, `pages/gear.js` | Search, filter and sort controls and the shareable two-product comparison on `/gear`. |
 | `api.js` | The `SV` and `SVImage` objects the pages use. |
 | `entry-site.js`, `entry-desk.js`, `entry-prices.js` | Served as `/data.js`, `/desk-size.js` and `/prices.js`; they publish `window.SV`, `SVDesk`, `SVImage` and `SVPrices`. |
 | `pages/builder.js`, `home.js`, `share.js`, `desk.js`, `questions.js` | Each page's script. `questions.js` serves the grip, hand and use pages. |

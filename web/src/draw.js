@@ -1,4 +1,4 @@
-// Monitor drawings for the page. Browser only: these write to the elements they are given.
+// The same estimated stock stand is used on the desk and catalog pages.
 import { get, isMat } from './products.js';
 import { outlines, standIntersection, standBox, overhang } from './geometry.js';
 import { percentText } from './usage.js';
@@ -6,6 +6,9 @@ import { percentText } from './usage.js';
 export function drawMonitor(el, m){
   if (el.dataset.drawnMonitor === m.id) return;
   el.dataset.drawnMonitor = m.id;
+  el.innerHTML = monitorPlan(m, true);
+}
+export function monitorPlan(m, contact = false){
   var w = m.w, d = m.d, half = w / 2, front = d * m.panelFrontPct / 100;
   var back = front - m.panelDepth;
   var sag = m.curveRadius ? m.curveRadius - Math.sqrt(m.curveRadius * m.curveRadius - half * half) : 0;
@@ -16,8 +19,9 @@ export function drawMonitor(el, m){
     return [(w - m.base[0]) / 2 + p[0] * m.base[0] / 100, d - m.base[1] + p[1] * m.base[1] / 100].join(',');
   }).join(' ');
   var mount = d - m.base[1] + m.base[1] * (m.standShape === 'tripod' || m.standShape === 'fork' ? .42 : .18);
-  el.innerHTML = '<svg class="monitor-plan" aria-hidden="true" viewBox="0 0 ' + w + ' ' + d + '" preserveAspectRatio="none">' +
-    '<defs><pattern id="stand-contact-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="4" height="10" fill="#151515"/></pattern></defs><polygon class="stand-outline" points="' + stand + '"/><path class="stand-post" d="M' + half + ' ' + mount + ' V' + (front - sag) + '"/>' +
+  return '<svg class="monitor-plan" aria-hidden="true" viewBox="0 0 ' + w + ' ' + d + '" preserveAspectRatio="none">' +
+    (contact ? '<defs><pattern id="stand-contact-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="4" height="10" fill="#151515"/></pattern></defs>' : '') +
+    '<polygon class="stand-outline" points="' + stand + '"/><path class="stand-post" d="M' + half + ' ' + mount + ' V' + (front - sag) + '"/>' +
     '<path class="panel-housing" d="' + housing + '"/><path class="panel-face" d="' + face + '"/></svg>';
 }
 // The overlay uses the same clipped outline as the fit warning, including the gap between feet.

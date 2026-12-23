@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <!-- Schematic keys. The enclosing box always uses the catalog footprint. -->
+  <style>
+    .full { display: none }
+    @media (min-aspect-ratio: 31/10) {
+      .compact { display: none }
+      .full { display: inline }
+    }
+  </style>
+  <defs>
+    <rect id="key" width="16" height="16" rx="3"/>
+    <g id="four">
+      <use href="#key"/><use href="#key" x="20"/><use href="#key" x="40"/><use href="#key" x="60"/>
+    </g>
+    <g id="twelve">
+      <use href="#four"/><use href="#four" x="80"/><use href="#four" x="160"/>
+    </g>
+  </defs>
+  <symbol id="keys" viewBox="-6 -7 328 132" preserveAspectRatio="none" fill="#777e84">
+    <use href="#key" fill="#9fc5dd"/>
+    <use href="#twelve" x="20"/><use href="#key" x="260"/><use href="#key" x="280"/><use href="#key" x="300"/>
+    <g fill="#565e65">
+      <use href="#twelve" y="22"/><use href="#key" x="240" y="22"/>
+      <use href="#twelve" x="30" y="42"/><use href="#twelve" x="35" y="62"/>
+      <use href="#four" x="45" y="82"/><use href="#four" x="125" y="82"/>
+      <use href="#key" x="205" y="82"/><use href="#key" x="225" y="82"/>
+    </g>
+    <rect x="260" y="22" width="36" height="16" rx="3"/>
+    <rect y="42" width="26" height="16" rx="3"/><rect x="270" y="42" width="26" height="16" rx="3"/>
+    <rect y="62" width="31" height="16" rx="3"/><rect x="275" y="62" width="21" height="16" rx="3"/>
+    <rect y="82" width="41" height="16" rx="3"/><rect x="245" y="82" width="31" height="16" rx="3"/>
+    <use href="#key" x="300" y="22"/><use href="#key" x="300" y="42"/><use href="#key" x="300" y="62"/>
+    <use href="#key" x="280" y="82"/>
+    <use href="#four" y="102"/><rect x="80" y="102" width="116" height="16" rx="3" fill="#8b949b"/>
+    <use href="#key" x="200" y="102"/><use href="#key" x="220" y="102"/>
+    <use href="#four" x="240" y="102"/>
+  </symbol>
+  <use class="compact" href="#keys" width="100%" height="100%"/>
+  <use class="full" href="#keys" width="79%" height="100%"/>
+  <svg class="full" x="79%" width="21%" viewBox="-4 -7 86 132" preserveAspectRatio="none" fill="#656d74">
+    <use href="#four" fill="#848e96"/><use href="#four" y="22"/><use href="#four" y="42"/>
+    <use href="#four" y="62"/><use href="#four" y="82"/>
+    <rect y="102" width="36" height="16" rx="3"/><use href="#key" x="40" y="102"/><use href="#key" x="60" y="102"/>
+  </svg>
+</svg>

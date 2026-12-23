@@ -22,23 +22,15 @@
 <link rel="stylesheet" href="/questions.css">
 </head>
 <body>
-<nav class="sv-nav" aria-label="Main"><div class="sv-nav-in">
-  <a href="/home" class="sv-brand"><img src="/setupviz-logo.png" width="26" height="26" alt="">SetupViz</a>
-  <div class="sv-links">
-    <a class="l" href="/home#story" aria-label="How it works"><span class="nav-full">How it works</span></a>
-    <a class="l" href="/home#checks" aria-label="Checks we run"><span class="nav-full">Checks we run</span></a>
-    <a class="l" href="/builder" aria-label="Builder">Builder</a>
-  </div>
-  <a class="pill pill-light pill-sm nav-cta" href="/desk" aria-label="Find my setup"><span class="nav-full">Find my setup</span></a>
-</div></nav>
+<nav data-main-nav></nav>
 <div class="wrap">
   <header class="hdr">
+    <div class="prog">
+      <div class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+      <div class="meta"><span>Hands</span><span>2 of 4</span></div>
+    </div>
     <a href="/home" class="btn btn-outline">Close</a>
   </header>
-  <div class="prog">
-    <div class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div>
-    <div class="meta"><span>Hands</span><span>2 of 4</span></div>
-  </div>
   <main>
     <div style="display:flex;flex-direction:column;gap:10px">
       <h1>How big are your hands?</h1>
@@ -58,9 +50,9 @@
       <a href="/grip" class="btn btn-primary">Continue</a>
     </div>
     <div style="flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding-top:8px"><a href="/privacy" class="sv-legal-link">Privacy</a><a href="/terms" class="sv-legal-link">Terms</a><a href="/disclosure" class="sv-legal-link">Affiliate disclosure</a></div>
+    <p class="sv-disclosure">As an Amazon Associate I earn from qualifying purchases.</p>
   </footer>
 </div>
 <script data-page-script></script>
-<p class="sv-disclosure">As an Amazon Associate I earn from qualifying purchases.</p>
 </body>
 </html>

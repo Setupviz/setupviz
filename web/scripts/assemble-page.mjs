@@ -6,15 +6,22 @@
 //   'inline'            the bundle replaces the marker, so the page makes no extra request
 //   'after-first-frame' the <script src> tags just before the marker and the page's bundle,
 //                       served as /<page>-init.js, load in order after the first frame is
-//                       painted. If the last one fails, the page shows the setup-data error.
+//                       painted. Only the optional prices script can be skipped.
 // A page bundle reads shared modules from the bundles its page loads first (see bundle.mjs).
+import { createHash } from 'node:crypto';
 import { bundle } from './bundle.mjs';
+import { FIT_DESKS } from './desk-sizes.mjs';
 
+// Restore URL filters as soon as the static list is parsed. Waiting on another
+// request here makes the entire list jump when a filtered page is opened.
+const browseScript = { entry: 'pages/browse.js', deliver: 'inline', shared: [] };
 export const pageScripts = {
+  'gear.html': browseScript,
+  ...Object.fromEntries(FIT_DESKS.map(desk => ['fit/' + desk.slug + '-desk.html', browseScript])),
   'index.html': { entry: 'pages/home.js', deliver: 'after-first-frame', shared: ['entry-site.js'] },
   'builder.html': { entry: 'pages/builder.js', deliver: 'after-first-frame', shared: ['entry-site.js', 'entry-prices.js'] },
   'share.html': { entry: 'pages/share.js', deliver: 'inline', shared: ['entry-site.js', 'entry-prices.js'] },
-  'desk.html': { entry: 'pages/desk.js', deliver: 'inline', shared: ['entry-desk.js'] },
+  'desk.html': { entry: 'pages/desk.js', deliver: 'inline', shared: [] },
   'grip.html': { entry: 'pages/questions.js', deliver: 'inline', shared: [] },
   'hand.html': { entry: 'pages/questions.js', deliver: 'inline', shared: [] },
   'use.html': { entry: 'pages/questions.js', deliver: 'inline', shared: [] },
@@ -22,6 +29,47 @@ export const pageScripts = {
 
 const MARKER = '<script data-page-script></script>';
 const STYLESHEET = '<link rel="stylesheet" href="/sv.css">';
+
+// Both the hand-written pages and the generated guides use the same navigation.
+// Render it at build time so following a link never depends on a script loading.
+function navigation(page) {
+  const section = page.split(/[/.]/)[0];
+  const home = section === 'index' ? '' : '/home';
+  const current = (name) => section === name ? ' aria-current="page"' : '';
+  return `<nav class="sv-nav" aria-label="Main"><div class="sv-nav-in">
+  <a href="/home" class="sv-brand" aria-label="SetupViz"${current('index')}><img src="/setupviz-logo.png" width="26" height="26" alt=""><span>SetupViz</span></a>
+  <div class="sv-links">
+    <div id="sv-sections">
+      <a class="l" href="${home}#story">How it works</a>
+      <a class="l" href="${home}#checks">Checks we run</a>
+      <a class="l" href="/fit"${current('fit')}>Fit guides</a>
+      <a class="l" href="/setups"${current('setups')}>Gallery</a>
+    </div>
+    <a class="l" href="/gear"${current('gear')}>Gear</a>
+    <a class="l" href="/builder"${current('builder')}>Builder</a>
+  </div>
+  <a class="pill pill-light pill-sm nav-cta" href="/desk"${current('desk')}>Find my setup</a>
+  <button type="button" class="sv-more" popovertarget="sv-sections" aria-label="More pages">
+    <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+  </button>
+</div>
+<script>
+(function () {
+  var links = document.getElementById('sv-sections');
+  if (!('popover' in links)) return;
+  var small = matchMedia('(max-width: 540px)');
+  function sync() {
+    if (small.matches) links.popover = 'auto';
+    else links.removeAttribute('popover');
+  }
+  sync();
+  small.addEventListener('change', sync);
+  links.addEventListener('click', function () {
+    if (links.matches(':popover-open')) links.hidePopover();
+  });
+})();
+</script></nav>`;
+}
 
 // The shared stylesheet goes into the page, with the main font preloaded, so the first paint
 // waits on neither. Pages without the stylesheet link are left alone.
@@ -59,12 +107,21 @@ export function deferUntilFirstFrame(html, page, initUrl) {
   var urls = ${JSON.stringify(urls)};
   function failedStartup() {
     var error = document.getElementById('setupError');
-    if (!error) { error = document.createElement('p'); error.setAttribute('role', 'alert'); document.querySelector('main').prepend(error); }
+    if (!error) {
+      // Leave the example drawing and the link to the builder usable as a static preview.
+      var hint = document.querySelector('.story .hint');
+      hint.setAttribute('role', 'alert');
+      hint.textContent = "The interactive preview didn't load. Refresh to try again.";
+      document.querySelectorAll('.story button, .story select').forEach(function (el) { el.disabled = true; });
+      document.getElementById('demoBoard').removeAttribute('inert');
+      return;
+    }
     error.hidden = false;
     error.textContent = "Couldn't load setup data. Refresh to try again.";
     document.querySelectorAll('#skel, .skel-slot').forEach(function (el) { el.remove(); });
     document.querySelectorAll('[aria-busy]').forEach(function (el) { el.removeAttribute('aria-busy'); });
-    ['shareBtn', 'reset'].forEach(function (id) { var el = document.getElementById(id); if (el) el.disabled = true; });
+    document.querySelectorAll('#units button, .sizes input, #shareBtn, #reset, #saveImg, #publishBtn').forEach(function (el) { el.disabled = true; });
+    document.getElementById('navShare').removeAttribute('href');
     var bar = document.getElementById('usedBar'); if (bar) bar.style.width = '0';
   }
   function load(index) {
@@ -72,7 +129,7 @@ export function deferUntilFirstFrame(html, page, initUrl) {
     var script = document.createElement('script');
     script.src = urls[index];
     script.onload = function () { load(index + 1); };
-    script.onerror = function () { if (index === urls.length - 1) failedStartup(); else load(index + 1); };
+    script.onerror = function () { if (new URL(script.src).pathname === '/prices.js') load(index + 1); else failedStartup(); };
     document.body.appendChild(script);
   }
   requestAnimationFrame(function () { setTimeout(function () { load(0); }, 0); });
@@ -80,8 +137,30 @@ export function deferUntilFirstFrame(html, page, initUrl) {
 </script>` + html.slice(at + MARKER.length);
 }
 
+// Old cached HTML may request the latest initializer against a different DOM.
+// Revalidate that page once, preserving the original query, fragment and state.
+function matchingPage(code, version) {
+  return `(function () {
+  var page = new URL(location.href);
+  var version = "${version}";
+  if (new URL(document.currentScript.src).searchParams.get('v') !== version &&
+      page.searchParams.get('_sv') !== version) {
+    page.searchParams.set('_sv', version);
+    history.replaceState(history.state, '', page.href);
+    location.reload();
+    return;
+  }
+  if (page.searchParams.get('_sv') === version) {
+    page.searchParams.delete('_sv');
+    history.replaceState(history.state, '', page.href);
+  }
+  ${code}
+})();`;
+}
+
 // The served HTML for a page, and any script file it needs served next to it.
 export function assemblePage(page, html, sharedStyles) {
+  html = html.replace('<nav data-main-nav></nav>', navigation(page));
   html = inlineSharedStyles(html, sharedStyles);
   const config = pageScripts[page];
   if (!config) {
@@ -92,7 +171,11 @@ export function assemblePage(page, html, sharedStyles) {
   if (config.deliver === 'inline') return { html: inlineScript(html, page, code), files: [] };
   if (config.deliver === 'after-first-frame') {
     const initName = page.replace('.html', '-init.js');
-    return { html: deferUntilFirstFrame(html, page, '/' + initName), files: [[initName, code]] };
+    const version = createHash('sha256').update(html).update(code).digest('hex').slice(0, 24);
+    return {
+      html: deferUntilFirstFrame(html, page, '/' + initName + '?v=' + version),
+      files: [[initName, matchingPage(code, version)]],
+    };
   }
   throw new Error(page + ': unknown delivery ' + config.deliver);
 }

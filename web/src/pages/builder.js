@@ -7,10 +7,14 @@ import { FIT_COLORS, FIT_WORDS } from '../fit-words.js';
 import { sizeLine } from '../product-text.js';
 import { placePiece } from '../draw.js';
 import { showBuyAll } from '../client.js';
-import { linkSetup, savedSetup, setupSig, dropMissing } from '../setup-source.js';
+import { linkSetup, savedSetup, setupSig, dropMissing, validLayout } from '../setup-source.js';
 import { download } from '../setup-image.js';
 import { priceLabel, updatePrices } from '../prices.js';
 import { readStored, writeStored, savedUnit } from '../storage.js';
+import { matchProduct, productTerms } from '../search.js';
+import { editHistory } from '../edit-history.js';
+import { fixLayout } from '../fix-swap.js';
+import { planHash, readPlan } from '../desk-plan.js';
 
 try {
   var A = SV.answers();
@@ -21,45 +25,71 @@ try {
 
   // where the setup comes from: a share link, then this browser's saved setup, then our picks
   var stored = savedSetup(), saved = stored.setup;
-  var hasOwnSetup = !stored.fallback && saved && saved.sig === setupSig(stored.desk, A) && saved.pick && saved.pos;
+  var hasOwnSetup = !stored.fallback && saved && saved.sig === setupSig(stored.desk, A);
   var linked = linkSetup(location.search);
   var hasLink = linked.hasLink, fromLink = linked.data;
+  var brokenLink = hasLink && !fromLink;
+  var plan = !hasLink && readPlan(location.hash);
   var demo = fromLink ? SV.demoAudience(new URLSearchParams(location.search).get('demo')) : '';
   var lastDemoEditDay;
   var deskFallback = false;
   // The swap on offer in the verdict, with the exact pick and positions fixSwap scored.
-  var offeredSwap = null;
+  var offeredSwap = null, offeredLayout = null;
   var DESK = { w: SV.defaultDesk.w, d: SV.defaultDesk.d };
   // Edits to a shared setup are kept per view, under the link's token: the sharer's desk, or
   // "Try this setup on my desk" (mine=1), the same gear on this visitor's saved desk.
-  var editKey = '';
+  var editKey = '', temporaryShared = false;
   if (fromLink) {
     var mine = /[?&]mine=1/.test(location.search) && !stored.fallback;
     editKey = linked.token + (mine ? '|mine' : '');
     DESK = { w: fromLink.setup.desk.w, d: fromLink.setup.desk.d }; A = fromLink.answers; state.pick = fromLink.setup.pick; state.pos = fromLink.setup.pos; state.shared = true;
-    var edit = sharedEdit(editKey);
+    var entry = history.state;
+    temporaryShared = !!(entry && entry.sharedKey === editKey && entry.sharedSetup && validLayout(entry.sharedSetup.desk, entry.sharedSetup));
+    var edit = temporaryShared ? entry.sharedSetup : sharedEdit(editKey);
+    if (temporaryShared) state.unit = entry.unit === 'cm' ? 'cm' : 'in';
     if (edit) {
       DESK = { w: edit.desk.w, d: edit.desk.d }; state.pick = edit.pick; state.pos = edit.pos;
       lastDemoEditDay = edit.demoEditedDay;
     }
     else if (mine) { DESK = stored.desk; state.pos = SV.layout(DESK, state.pick); }
   }
-  else if (hasLink) deskFallback = true;
+  else if (brokenLink) {
+    // An unreadable link opens an example, never the visitor's saved layout.
+    plan = { mode: 'temporary', w: DESK.w, d: DESK.d, unit: state.unit, answers: A };
+  }
+  else if (plan) {
+    DESK = { w: plan.w, d: plan.d };
+    state.unit = plan.unit;
+    A = plan.answers;
+  }
   else {
     DESK = stored.desk; deskFallback = stored.fallback;
   }
   function sig(){ return setupSig(DESK, A); }
-  if (!fromLink) {
-    if (saved && saved.sig === sig() && saved.pick && saved.pos) { state.pick = saved.pick; state.pos = saved.pos; }
+  if (plan) {
+    // Reloading or coming back to this history entry restores only this trial.
+    var previous = SV.decode(history.state && history.state.planSetup);
+    if (previous && setupSig(previous.setup.desk, previous.answers) === sig()) {
+      state.pick = previous.setup.pick; state.pos = previous.setup.pos;
+    } else {
+      var sameAnswers = !brokenLink && hasOwnSetup && saved.sig === setupSig(stored.desk, A);
+      state.pick = sameAnswers ? saved.pick : SV.recommend(A, DESK);
+      state.pos = SV.layout(DESK, state.pick);
+    }
+  } else if (!fromLink) {
+    if (!deskFallback && hasOwnSetup) { state.pick = saved.pick; state.pos = saved.pos; }
     else { state.pick = SV.recommend(A, DESK); state.pos = SV.layout(DESK, state.pick); }
   }
-  // /builder?try=keyboard:tkl puts that product on the desk, coming from a gear page.
-  var tryLink = !fromLink && location.search.match(/[?&]try=([a-z]+):([A-Za-z0-9_-]+)/);
-  if (tryLink && SV.cats.indexOf(tryLink[1]) >= 0 && SV.forSale(SV.get(tryLink[1], tryLink[2]))) {
+  dropMissing(state.pick, state.pos);
+  var edits = editHistory(setupNow());
+  // A product tried from the catalog is undoable, without saving on arrival.
+  var tryLink = !hasLink && (new URLSearchParams(location.search).get('try') || '').match(/^([a-z]+):([A-Za-z0-9_-]+)$/);
+  var trying = tryLink && SV.cats.includes(tryLink[1]) && SV.forSale(SV.get(tryLink[1], tryLink[2]));
+  if (trying) {
     SV.retarget(DESK, state.pick, state.pos, tryLink[1], tryLink[2]);
     state.sel = tryLink[1];
+    edits.record(setupNow());
   }
-  dropMissing(state.pick, state.pos);
   var rec = SV.recommend(A, DESK);
   // Edits stay on the link. This view never writes the receiver's saved setup.
   function sharedBag(){
@@ -71,20 +101,42 @@ try {
   }
   function sharedEdit(token){
     var bag = sharedBag(), edit = bag && bag.edits[token];
-    if (!edit || !edit.desk || !isFinite(edit.desk.w) || !isFinite(edit.desk.d) || !edit.pick || typeof edit.pick !== 'object' || Array.isArray(edit.pick) || !edit.pos || typeof edit.pos !== 'object' || Array.isArray(edit.pos)) return null;
-    return edit;
+    return edit && validLayout(edit.desk, edit) ? edit : null;
   }
   function rememberShared(){
     try {
       var bag = sharedBag() || { order: [], edits: {} };
       var order = [editKey].concat(bag.order.filter(function(s){ return s !== editKey && sharedEdit(s); })).slice(0, 5);
-      var edits = {};
-      order.forEach(function(s){ edits[s] = s === editKey ? { desk: { w: DESK.w, d: DESK.d }, pick: state.pick, pos: state.pos, demoEditedDay: lastDemoEditDay } : bag.edits[s]; });
-      writeStored('sv-shared', JSON.stringify({ order: order, edits: edits }));
+      var byKey = {};
+      order.forEach(function(s){ byKey[s] = s === editKey ? { desk: { w: DESK.w, d: DESK.d }, pick: state.pick, pos: state.pos, demoEditedDay: lastDemoEditDay } : bag.edits[s]; });
+      if (temporaryShared || !writeStored('sv-shared', JSON.stringify({ order: order, edits: byKey }))) {
+        // Keep the original link intact, even if the browser blocks storage.
+        temporaryShared = true;
+        showPlanNote();
+        history.replaceState({ sharedKey: editKey, sharedSetup: byKey[editKey], unit: state.unit }, '');
+      }
     } catch (e) {}
+  }
+  function rememberPlan(){
+    if (!plan) {
+      plan = { mode: 'temporary', answers: A };
+      showPlanNote();
+    }
+    plan.w = DESK.w; plan.d = DESK.d; plan.unit = state.unit;
+    // On the first edit of an example, drop the broken token so reload can
+    // reopen this temporary layout like any other trial.
+    history.replaceState({ planSetup: SV.encode(setupNow(), A) }, '', location.pathname + (brokenLink ? '' : location.search) + planHash(plan));
+    if (brokenLink) {
+      brokenLink = false;
+      showPlanNote();
+    }
   }
   var changed = false;
   function save(){
+    if (!edits.record(setupNow())) return;
+    persist();
+  }
+  function persist(){
     // Count the first change per visit: "placed or changed gear", not every drag.
     if (!changed) {
       changed = true;
@@ -99,8 +151,17 @@ try {
     // "Published" was about the setup before this change.
     document.getElementById('publishNote').textContent = '';
     try {
+      // Once edited, reloading must not put a removed product back on the desk.
+      if (trying) {
+        var url = new URL(location.href);
+        url.searchParams.delete('try');
+        history.replaceState(history.state, '', url);
+        trying = false;
+      }
+      if (plan) { rememberPlan(); return; }
       if (state.shared) { rememberShared(); return; }
-      writeStored('sv-setup', JSON.stringify({ sig: sig(), pick: state.pick, pos: state.pos }));
+      if (deskFallback || !writeStored('sv-desk', JSON.stringify(DESK)) ||
+          !writeStored('sv-setup', JSON.stringify({ sig: sig(), pick: state.pick, pos: state.pos }))) rememberPlan();
     } catch (e) {}
   }
 
@@ -112,7 +173,57 @@ try {
 
   var $ = function(id){ return document.getElementById(id); };
   var desk = $('desk');
+  function showPlanNote(){
+    var planNote = $('planNote');
+    planNote.firstChild.textContent = brokenLink ? SV.invalidShareNotice : plan && plan.mode === 'trial'
+      ? 'Trying another desk. Your saved setup stays unchanged.'
+      : 'This setup is temporary. Copy a share link to keep it.';
+    planNote.hidden = false;
+  }
+  if (plan || temporaryShared) showPlanNote();
+  // Keep the plan fragment when jumping between the desk and parts on phones.
+  document.querySelectorAll('.jumps a').forEach(function(link){
+    link.onclick = function(e){
+      if (!plan && !temporaryShared) return;
+      e.preventDefault();
+      var target = document.querySelector(link.hash);
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView();
+    };
+  });
   var sizeDirty = { deskW: false, deskD: false };
+  function restoreEdit(redo){
+    if (state.drag) return;
+    var entry = redo ? edits.redo() : edits.undo();
+    if (!entry) return;
+    endPreview();
+    state.open = state.hover = null;
+    DESK = entry.desk;
+    state.pick = entry.pick;
+    state.pos = entry.pos;
+    if (!has(state.sel)) state.sel = present()[0] || null;
+    rec = SV.recommend(A, DESK);
+    clearSize('deskW'); clearSize('deskD');
+    deskFallback = false;
+    persist(); render();
+  }
+  $('undo').onclick = function(){ restoreEdit(false); };
+  $('redo').onclick = function(){ restoreEdit(true); };
+  document.addEventListener('keydown', function(e){
+    if (e.defaultPrevented || e.isComposing || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    // Native text editing has its own undo stack, including the search field.
+    if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+    var key = e.key.toLowerCase();
+    if (key !== 'z' && !(key === 'y' && e.ctrlKey)) return;
+    e.preventDefault();
+    restoreEdit(key === 'y' || e.shiftKey);
+  });
+  if (window.ResizeObserver) {
+    new ResizeObserver(function(entries){
+      $('drawing').style.setProperty('--desk-height', entries[0].contentRect.height + 'px');
+    }).observe($('drawing'));
+  }
   function fitDesk(){
     if (!isFinite(DESK.w) || !isFinite(DESK.d) || DESK.d <= 0) return;
     var ratio = DESK.w / DESK.d;
@@ -140,14 +251,18 @@ try {
     if (id === 'keyboard') b.innerHTML = '<span class="piece-caption">Keyboard</span>';
     if (id === 'pad') b.innerHTML = '<span class="lbl"></span>';
     b.addEventListener('pointerdown', function(e){
+      if (e.button !== 0 || state.drag) return;
       endPreview();
       var p = state.pos[id]; if (!p) return;
       var r = desk.getBoundingClientRect();
+      // Changing verdicts must not move the sticky desk under the pointer.
+      $('drawing').style.top = $('drawing').getBoundingClientRect().top + 'px';
+      state.pointer = e.pointerId;
       state.sel = id; state.open = null; state.drag = id; state.dx = (e.clientX - r.left)/r.width*DESK.w - p.x; state.dy = (e.clientY - r.top)/r.height*DESK.d - p.y;
       b.setPointerCapture(e.pointerId); e.preventDefault(); render();
     });
-    b.addEventListener('pointerenter', function(){ state.hover = id; render(!!state.open); });
-    b.addEventListener('pointerleave', function(){ if (state.hover === id) { state.hover = null; render(!!state.open); } });
+    b.addEventListener('pointerenter', function(){ state.hover = id; render(true); });
+    b.addEventListener('pointerleave', function(){ if (state.hover === id) { state.hover = null; render(true); } });
     desk.appendChild(b); pieceEl[id] = b;
   });
   listOrder.forEach(function(id){
@@ -156,21 +271,28 @@ try {
   });
   var moved = false;
   function move(e){
-    var id = state.drag; if (!id) return;
+    var id = state.drag; if (!id || state.pointer !== e.pointerId) return;
     var r = desk.getBoundingClientRect(), s = spec(id);
     var x = (e.clientX - r.left)/r.width*DESK.w - state.dx, y = (e.clientY - r.top)/r.height*DESK.d - state.dy;
     x = Math.round(Math.max(-s.w*0.4, Math.min(DESK.w - s.w*0.6, x))/10)*10;
     y = Math.round(Math.max(-s.d*0.4, Math.min(DESK.d - s.d*0.6, y))/10)*10;
     if (x !== state.pos[id].x || y !== state.pos[id].y) moved = true;
-    state.pos[id] = { x: x, y: y }; render();
+    state.pos[id] = { x: x, y: y }; render(true);
   }
-  function up(){ if (state.drag) { state.drag = null; if (moved) save(); moved = false; render(); } }
+  function up(e){
+    if (!state.drag || state.pointer !== e.pointerId) return;
+    state.drag = null;
+    $('drawing').style.removeProperty('top');
+    if (moved) save();
+    moved = false;
+    render();
+  }
   document.addEventListener('pointermove', move);
   document.addEventListener('pointerup', up);
   document.addEventListener('pointercancel', up);
   desk.addEventListener('keydown', function(e){
     var el = e.target.closest('.piece'), n = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
-    if (!el || !n || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!el || !n || state.drag || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault(); endPreview();
     var id = el.dataset.cat, p = state.pos[id], s = spec(id);
     if (!p || !s) return;
@@ -188,18 +310,23 @@ try {
     save(); render();
   }
   function remove(id){
-    endPreview(); state.pick[id] = null; state.open = null;
+    endPreview(); state.pick[id] = null; delete state.pos[id]; state.open = null; state.focusSlot = id;
     if (state.sel === id) state.sel = present().filter(function(x){ return x !== 'pad'; })[0] || present()[0] || null;
     save(); render();
   }
 
   function menuHtml(id){
-    return '<div class="menu"><input type="search" placeholder="Search ' + cats[id][2] + '" aria-label="Search ' + cats[id][2] + '"><div class="opts">' +
+    return '<div class="menu"><input type="search" placeholder="Search ' + cats[id][2] + '" aria-label="Search ' + cats[id][2] + '" autocomplete="off" spellcheck="false">' +
+      (coarse ? '<p class="preview-hint">Tap to preview. Tap again to use it.</p>' : '') + '<div class="opts">' +
       SV.catalog[id].filter(SV.forSale).map(function(s){
         var current = SV.get(id, state.pick[id]);
         var delta = current && s.w - current.w;
         var difference = id === 'keyboard' && delta ? ' · ' + one(Math.abs(delta)) + (delta < 0 ? ' narrower' : ' wider') : '';
-        return '<button type="button" class="opt" data-pid="' + s.id + '"><span class="opt-name">' + esc(s.name) + '</span>' + priceLabel(s) + '<span class="opt-detail">' + withUnits(s.alt) + (id === 'mouse' ? ' ' + esc(SV.matchReason(id, s, A)) : '') + '</span><span class="opt-dims">' + esc(dims(id, s) + difference) + '</span>' + (s.id === state.pick[id] ? '<span class="on">In your setup</span>' : s.id === rec[id] ? '<span class="rec">Our pick for you</span>' : '') + '</button>';
+        var trial = SV.previewSetup(DESK, state.pick, state.pos, id, s.id);
+        var checks = SV.check({ desk: DESK, pick: trial.pick, pos: trial.pos }, one);
+        var level = Math.max.apply(null, Object.values(checks).map(function(f){ return f.lvl; }));
+        var result = '<span class="opt-fit"><i class="dot" style="background:' + colors[level] + '"></i>' + ['Setup fits', 'Tight fit', "Setup won\'t fit"][level] + '</span>';
+        return '<button type="button" class="opt" data-pid="' + esc(s.id) + '" data-search="' + esc(productTerms(id, s)) + '"><span class="opt-name">' + esc(s.name) + '</span>' + result + (priceLabel ? priceLabel(s) : '') + '<span class="opt-detail">' + withUnits(s.alt) + (id === 'mouse' ? ' ' + esc(SV.matchReason(id, s, A)) : '') + '</span><span class="opt-dims">' + esc(dims(id, s) + difference) + '</span>' + (s.id === state.pick[id] ? '<span class="on">In your setup</span>' : s.id === rec[id] ? '<span class="rec">Our pick for you</span>' : '') + '</button>';
       }).join('') + '</div><p class="muted no-matches" role="status" hidden>No matches. Try a brand or model name.</p><button type="button" class="keep" hidden>Keep</button></div>';
   }
 
@@ -207,6 +334,8 @@ try {
     draw = state.ghost || state;
     var st = SV.check({ desk: DESK, pick: draw.pick, pos: draw.pos }, one), on = present();
     fitDesk();
+    $('undo').disabled = !edits.canUndo;
+    $('redo').disabled = !edits.canRedo;
     [['deskW', 'w'], ['deskD', 'd']].forEach(function(pair){
       var input = $(pair[0]);
       if (input.getAttribute('aria-invalid') === 'true') $(pair[0] + 'Err').textContent = SV.deskRangeMessage(pair[1], state.unit);
@@ -214,7 +343,7 @@ try {
     });
     document.querySelectorAll('.size .unit').forEach(function(el){ el.textContent = state.unit; });
     var note = $('deskFallback');
-    note.textContent = hasLink && !fromLink ? SV.invalidShareNotice : SV.deskFallbackNotice;
+    note.textContent = SV.deskFallbackNotice;
     note.hidden = !deskFallback;
     document.querySelectorAll('#units button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.unit === state.unit); });
     $('sharedBanner').hidden = !state.shared;
@@ -226,19 +355,30 @@ try {
       placePiece(b, DESK, rect(id));
       b.classList.toggle('sel', state.sel === id); b.classList.toggle('drag', state.drag === id);
       var visible = id === 'pad' ? (s.kind === 'mat' ? 'Desk mat' : 'Mouse pad') : id === 'monitor' ? 'Monitor stand' : cats[id][0];
-      b.setAttribute('aria-label', (visible ? visible + ', ' : '') + s.name + ', ' + words[st[id].lvl].toLowerCase() + '. Drag to move.');
+      b.setAttribute('aria-label', (visible ? visible + ', ' : '') + s.name + ', ' + words[st[id].lvl].toLowerCase() + '. Drag or use arrow keys to move.');
     });
     if (has('monitor')) { SV.drawMonitor(pieceEl.monitor, spec('monitor')); SV.markPadContact(pieceEl.monitor, draw.pick, draw.pos); }
     $('deskHint').textContent = has('monitor') && pieceEl.monitor.querySelector('.pad-contact')
       ? 'Stripes show where the stand overlaps the ' + (SV.isMat(spec('pad')) ? 'desk mat.' : 'mouse pad.')
-      : 'Select a piece for details. Drag it to move it.';
+      : coarse ? 'Tap a piece for details. Drag to move it.' : 'Drag a piece or use the arrow keys to move it.';
     if (has('pad')) { pieceEl.pad.classList.toggle('glass', spec('pad').kind === 'glass'); pieceEl.pad.firstChild.textContent = spec('pad').kind === 'mat' ? 'Desk mat' : 'Mouse pad'; }
 
     // tags only for the selected or hovered piece, plus anything that won't fit
     var dw = desk.clientWidth, dh = desk.clientHeight, placed = [];
+    // On small drawings even one label can obscure the whole keyboard. Keep
+    // the active product below the drawing, with all fixes still in the verdict.
+    var compact = dw < 560 || dh < 270;
+    var active = state.drag || state.previewCat || state.hover || state.sel;
+    desk.classList.toggle('compact', compact);
+    var selection = $('selection');
+    selection.hidden = !compact || !st[active];
+    if (!selection.hidden) {
+      selection.firstChild.style.background = colors[st[active].lvl];
+      selection.lastChild.textContent = spec(active).name + ' · ' + st[active].msg;
+    }
     listOrder.forEach(function(id){
       var t = tagEl[id], f = st[id], show = !!f && (state.sel === id || state.hover === id || state.drag === id || state.previewCat === id || f.lvl === 2);
-      t.hidden = !show; if (!show) return;
+      t.hidden = !show || compact; if (t.hidden) return;
       t.firstChild.style.background = colors[f.lvl]; t.lastChild.textContent = spec(id).name + ' · ' + f.msg;
       var r = rect(id), x = r.x/DESK.w*dw, y = r.y/DESK.d*dh, h = t.offsetHeight;
       var tw = t.offsetWidth, tx = Math.max(8, Math.min(dw - tw - 8, x));
@@ -254,25 +394,32 @@ try {
 
     // verdict, under the desk
     var bad = on.filter(function(id){ return st[id].lvl === 2; }).length, tight = on.filter(function(id){ return st[id].lvl === 1; }).length;
-    var missed = SV.omission(DESK, state.pick);
+    var missed = SV.omission(DESK, draw.pick);
     $('vDot').style.background = bad ? colors[2] : missed ? colors[1] : on.length ? colors[tight ? 1 : 0] : '#3A3A3A';
-    $('vTitle').textContent = bad ? bad + (bad === 1 ? " piece won't fit" : " pieces won't fit") : missed ? missed : !on.length ? 'Your desk is empty' : tight ? 'Tight fit · ' + tight + (tight === 1 ? ' piece' : ' pieces') : 'No overlaps detected in this layout';
+    $('vTitle').textContent = bad ? bad + (bad === 1 ? " piece won't fit" : " pieces won't fit") : missed ? missed : !on.length ? 'Your desk is empty' : tight ? 'Tight fit · ' + tight + (tight === 1 ? ' piece' : ' pieces') : 'No overlaps detected';
     var seen = {}, fixes = [];
     on.forEach(function(id){ st[id].issues.forEach(function(i){ if (!seen[i.fix]) { seen[i.fix] = 1; fixes.push(i); } }); });
     fixes.sort(function(a,b){ return b.lvl - a.lvl; });
     $('vList').innerHTML = fixes.length ? fixes.slice(0, 3).map(function(i){ return '<li><i class="dot" style="background:' + colors[i.lvl] + '"></i>' + esc(i.fix) + '</li>'; }).join('')
       : missed ? ''
-      : '<li style="padding-left:0;color:#8F8F8F">' + (on.length ? "Based on catalog dimensions and estimated footprints. Allow room for cables, movement and measurement differences." : 'Add a product from the list to place it on your desk.') + '</li>';
+      : '<li style="padding-left:0;color:#8F8F8F">' + (on.length ? 'Allow extra room for cables and mouse movement.' : 'Add a product from the list to place it on your desk.') + '</li>';
 
-    // No swap while a product is only previewed: applying it would also commit the preview.
-    var swap = bad && !state.drag && !state.ghost ? SV.fixSwap(DESK, draw.pick, draw.pos, one) : null;
+    // Only offer an action for committed gear, never a temporary preview.
+    var canFix = !state.drag && !state.ghost;
+    offeredLayout = canFix && fixLayout(DESK, draw.pick, bad, tight, one);
+    var swap = bad && canFix ? SV.fixSwap(DESK, draw.pick, draw.pos, one, offeredLayout) : null;
     offeredSwap = swap;
-    if (swap) $('vList').insertAdjacentHTML('afterbegin', '<li class="swap-fix"><i class="dot" style="background:' + colors[swap.bad ? 1 : 0] + '"></i>' +
-      (swap.bad ? 'Fewer problems with the ' : swap.tight ? 'Everything fits, with a tight spot, with the ' : 'Everything fits with the ') + esc(swap.name) + '. <button type="button" class="linkbtn" data-swap-cat="' + swap.cat + '" data-swap-id="' + esc(swap.id) + '">Swap it in' + (swap.relayout ? ' and rearrange' : '') + '</button></li>');
+    if (swap) $('vList').insertAdjacentHTML('afterbegin', '<li class="swap-fix"><i class="dot" style="background:' + colors[swap.bad || swap.tight ? 1 : 0] + '"></i>' +
+      (swap.bad ? 'Fewer problems with the ' : swap.tight ? 'A tight fit with the ' : 'Your selected gear fits with the ') + esc(swap.name) + '. <button type="button" class="linkbtn" data-swap-cat="' + swap.cat + '" data-swap-id="' + esc(swap.id) + '">Swap it in' + (swap.relayout ? ' and rearrange' : '') + '</button></li>');
+    if (offeredLayout) {
+      var result = offeredLayout.bad ? 'Rearranging would leave fewer conflicts.' : offeredLayout.tight ? 'A different layout would fit your gear, with limited clearance.' : 'Your current gear fits in a different layout.';
+      $('vList').insertAdjacentHTML('afterbegin', '<li class="layout-fix"><i class="dot" style="background:' + colors[offeredLayout.bad || offeredLayout.tight ? 1 : 0] + '"></i>' + result +
+        ' <button type="button" class="linkbtn" data-arrange>Rearrange my gear</button></li>');
+    }
 
     var used = SV.usedPercent(SV.usedArea({ desk: DESK, pick: draw.pick, pos: draw.pos }), DESK.w * DESK.d);
     $('usedPct').textContent = used == null ? '' : used + '%'; $('usedBar').style.width = (used == null ? 0 : Math.min(used, 100)) + '%';
-    $('usedNote').textContent = used == null ? '' : used < 35 ? 'Plenty of room left for a lamp or speakers.' : used < 55 ? 'Comfortable, with room for one small extra.' : 'Getting full. Skip extras, or pick a smaller piece.';
+    $('usedNote').textContent = used == null ? '' : bad ? 'Only the part of each piece on the desk counts.' : used < 35 ? 'Plenty of room left for a lamp or speakers.' : used < 55 ? 'Comfortable, with room for one small extra.' : 'Getting full. Skip extras, or pick a smaller piece.';
     var keyboard = spec('keyboard');
     var clearance = keyboard && DESK.w - draw.pos.keyboard.x - keyboard.w;
     $('keyboardRoom').textContent = keyboard && clearance >= 0 ? one(clearance) + ' from keyboard to right desk edge.' : '';
@@ -288,6 +435,7 @@ try {
     // parts list, one slot per product type
     var at = SV.answerText(A);
     $('answers').innerHTML = at ? 'Your preferences: ' + esc(at) + ' · <a href="/hand">Edit answers</a>' : '<a href="/hand">Help me choose a mouse</a> · Three optional questions';
+    if (plan) $('answers').querySelector('a').hash = planHash(plan);
     $('count').textContent = on.length + (on.length === 1 ? ' piece' : ' pieces');
     $('items').innerHTML = listOrder.map(function(id){
       var s = spec(id), c = cats[id], open = state.open === id;
@@ -298,16 +446,21 @@ try {
         '<span class="name">' + esc(s.name) + '</span><span class="muted" style="font-size:12px">' + esc(dims(id, s)) + '</span>' +
         (match ? '<span class="match">' + esc(match) + '</span>' : '') +
         (sel ? '<p class="why">' + withUnits(s.why) + '</p>' : '') +
-        SV.measurementInfo(s) + priceLabel(s) + SV.buyLine(s, 'builder', demo) +
-        '<div class="acts"><button type="button" data-act="change" aria-expanded="' + open + '">Change</button><button type="button" class="rm" data-act="remove">Remove</button></div>' +
+        SV.measurementInfo(s) + (priceLabel ? priceLabel(s) : '') + SV.buyLine(s, 'builder', demo) +
+        '<div class="acts"><button type="button" data-act="change" aria-label="Change ' + c[0].toLowerCase() + '" aria-expanded="' + open + '">Change</button><button type="button" class="rm" data-act="remove" aria-label="Remove ' + c[0].toLowerCase() + '">Remove</button></div>' +
         (open ? menuHtml(id) : '') + '</div>';
     }).join('');
-    var mi = document.querySelector('.menu input'); if (mi && document.activeElement !== mi && state.focusMenu) { mi.focus({ preventScroll: true }); state.focusMenu = false; }
+    var mi = document.querySelector('.menu input');
+    if (mi && state.focusMenu) {
+      mi.focus({ preventScroll: true });
+      mi.closest('.menu').scrollIntoView({ block: 'nearest' });
+      state.focusMenu = false;
+    }
     // A menu closed from the keyboard hands focus back to its slot's Change (or Add) button,
     // since redrawing the list removed the element that had it.
     if (state.focusSlot) { var back = document.querySelector('.slot[data-id="' + state.focusSlot + '"] [data-act="change"]'); state.focusSlot = null; if (back) back.focus({ preventScroll: true }); }
     $('navShare').href = shareUrl();
-    updatePrices(listOrder.filter(has).map(spec));
+    if (updatePrices) updatePrices(listOrder.filter(has).map(spec));
     showBuyAll($('buyAll'), listOrder.filter(has).map(spec).filter(SV.forSale), 'builder-cart', demo);
   }
 
@@ -329,6 +482,12 @@ try {
     render(true);
   }
   $('vList').addEventListener('click', function(e){
+    if (e.target.closest('[data-arrange]') && offeredLayout) {
+      state.open = null;
+      state.pos = offeredLayout.pos;
+      save(); render();
+      return;
+    }
     var b = e.target.closest('[data-swap-cat]'); if (!b) return;
     var swap = offeredSwap;
     if (!swap || swap.cat !== b.dataset.swapCat || swap.id !== b.dataset.swapId) return;
@@ -353,15 +512,17 @@ try {
   });
   $('items').addEventListener('input', function(e){
     if (!e.target.matches('.menu input')) return;
-    var q = e.target.value.trim().toLowerCase();
-    e.target.parentNode.querySelectorAll('.opt').forEach(function(o){ o.hidden = q && o.textContent.toLowerCase().indexOf(q) < 0; });
+    clearGhost();
+    var matches = matchProduct(e.target.value);
     var menu = e.target.parentNode;
+    menu.querySelectorAll('.opt').forEach(function(o){ o.hidden = !matches(o.dataset.search + ' ' + o.textContent); });
+    menu.querySelector('.opts').scrollTop = 0;
     menu.querySelector('.no-matches').hidden = !!menu.querySelector('.opt:not([hidden])');
   });
   $('items').addEventListener('pointerover', function(e){ if (coarse) return; var o = e.target.closest('.opt'); if (o) preview(o.closest('.slot').dataset.id, o.dataset.pid); });
   $('items').addEventListener('pointerout', function(e){ if (coarse || !e.target.closest('.opt')) return; var to = e.relatedTarget; if (!to || !to.closest || !(to.closest('.opt') || to.closest('.keep'))) clearGhost(); });
   $('items').addEventListener('focusin', function(e){ if (coarse) return; var o = e.target.closest('.opt'); if (o) preview(o.closest('.slot').dataset.id, o.dataset.pid); });
-  $('items').addEventListener('focusout', function(e){ if (coarse) return; var to = e.relatedTarget; if (!to || !to.closest || !to.closest('.menu')) clearGhost(); });
+  $('items').addEventListener('focusout', function(e){ if (coarse) return; var to = e.relatedTarget; if (!to || !to.closest || !to.closest('.opt')) clearGhost(); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && state.open) { state.focusSlot = state.open; state.open = null; endPreview(); render(); } });
   document.addEventListener('click', function(e){ if (state.open && !e.target.closest('.slot')) { state.open = null; endPreview(); render(); } });
   $('reset').onclick = function(){ endPreview(); state.open = null; state.pick = SV.recommend(A, DESK); state.pos = SV.layout(DESK, state.pick); state.sel = 'mouse'; save(); render(); };
@@ -412,10 +573,12 @@ try {
   $('saveImg').onclick = function(){ SV.track('save_image', demo); download(setupNow(), state.unit, $('saveImg')); };
   $('publishBtn').onclick = function(){
     var b = $('publishBtn'), note = $('publishNote');
+    var submitted = SV.encode(setupNow(), A);
     b.disabled = true; note.textContent = 'Publishing…';
     shortLink().then(function(link){
       return link.id ? postJson('/api/setups/' + link.id + '/publish').then(function(res){ return res.error ? res : link; }) : link;
     }).then(function(res){
+      if (submitted !== SV.encode(setupNow(), A)) return;
       if (res.error) note.textContent = publishFailed[res.error] || "Couldn't publish right now. Try again in a minute.";
       else note.innerHTML = 'Published. <a href="/setups?sort=new">See it in the gallery</a> or share <a href="' + res.url.replace(/[^a-z0-9:\/._-]/gi, '') + '">its link</a>.';
     }).then(function(){ b.disabled = false; });
@@ -444,7 +607,8 @@ try {
     state.pos = SV.layout(DESK, state.pick);
     rec = SV.recommend(A, DESK);
     deskFallback = false;
-    if (!state.shared) writeStored('sv-desk', JSON.stringify(DESK));
+    endPreview();
+    state.open = null;
     save();
     render();
   }
@@ -463,7 +627,17 @@ try {
     var active = document.activeElement;
     if ((active === $('deskW') || active === $('deskD')) && !active.closest('label').contains(e.target)) active.blur();
   }, true);
-  document.querySelectorAll('#units button').forEach(function(b){ b.onclick = function(){ state.unit = b.dataset.unit; writeStored('sv-unit', state.unit); render(); }; });
+  document.querySelectorAll('#units button').forEach(function(b){
+    b.onclick = function(){
+      state.unit = b.dataset.unit;
+      if (plan) rememberPlan();
+      else if (temporaryShared || !writeStored('sv-unit', state.unit)) {
+        if (state.shared) rememberShared();
+        else rememberPlan();
+      }
+      render();
+    };
+  });
   render();
   if (demo) SV.track('demo_open', demo);
 } catch (e) {

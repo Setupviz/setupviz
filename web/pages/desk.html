@@ -22,56 +22,72 @@
 <link rel="stylesheet" href="/questions.css">
 <style>
 .seg{display:inline-flex;align-self:flex-start;padding:3px;border-radius:8px;background:#171717;border:1px solid rgba(255,255,255,0.08)}
-.seg button{height:28px;min-height:24px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#8F8F8F;font:500 12px inherit;font-family:inherit;cursor:pointer}
+.seg button{min-height:32px;padding:4px 12px;border:0;border-radius:8px;background:transparent;color:#A3A3A3;font:500 13px/18px var(--font);cursor:pointer}
 .seg button[aria-pressed="true"]{background:#2A2A2A;color:#EDEDED}
 .cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
-.diagram{position:relative;width:100%;aspect-ratio:2/1;border-radius:16px;background:#171717;border:1px solid rgba(255,255,255,0.06)}
+.diagram{position:relative;width:100%;aspect-ratio:2/1;min-height:138px;box-sizing:border-box;border-radius:16px;background:#171717;border:1px solid rgba(255,255,255,0.06)}
 .diagram .lbl{position:absolute;padding:2px 8px;background:#171717;font-size:12px;color:#CFCFCF;white-space:nowrap}
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#8F8F8F}
-.field input{height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:#171717;color:#EDEDED;font:500 16px inherit;font-family:inherit;outline:none}
-.field input:focus{border-color:rgba(255,255,255,0.3)}
+.field input{min-width:0;width:100%;box-sizing:border-box;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line-2);background:#171717;color:var(--text);font:500 16px/1.25 var(--font)}
+.measurements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:10px}
+.measurements .field{min-width:0}
+#units{padding:0;border:0;box-shadow:inset 0 0 0 1px var(--line)}
+#units button{height:44px;min-height:44px;padding:0 10px}
+.measurements input{padding-inline:10px}
 .field input[aria-invalid="true"]{border-color:#FF6B5B}
-.field-error{margin:0;min-height:36px;font-size:13px;line-height:18px;color:#FF6B5B}
-.field-error:empty{visibility:hidden}
+.field-error{margin:0;font-size:13px;line-height:18px;color:#FF6B5B}
+.field-error:empty{display:none}
 .fallback{margin:0;padding:10px 16px;border-radius:16px;background:#171717;border:1px solid rgba(255,255,255,0.1);font-size:13px;line-height:18px;color:#CFCFCF}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{height:30px;min-height:24px;padding:0 6px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:#171717;color:#CFCFCF;font:500 12px inherit;font-family:inherit;cursor:pointer}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chip{min-height:36px;padding:0 3px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:#CFCFCF;font:400 12px/18px var(--font);cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--line-3);background:var(--raise);color:var(--text)}
 .chip:hover{border-color:rgba(255,255,255,0.25)}
+#sizeGuide{grid-column:span 2;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.desk-choice{display:flex;flex-direction:column;gap:8px}
+#trialNote{color:#CFCFCF}
+@media (max-width:651px){
+  main{padding:12px 0;gap:12px}
+  .cols{gap:12px}
+  .diagram{min-height:132px;max-height:136px}
+  .desk-choice .seg{display:grid;grid-template-columns:1fr 1.4fr;align-self:stretch}
+  .desk-choice .seg button{padding-inline:4px}
+  footer>div:first-of-type{flex:1;justify-content:flex-end}
+  footer .btn{padding-inline:11px}
+}
+@media (max-width:390px){
+  .chips{gap:6px}
+}
+@media (max-width:355px){
+  footer>div:first-of-type{order:-1;flex-basis:100%;justify-content:space-between}
+}
 @media (pointer:coarse){
   .btn,.btn-outline,.seg button,.chip{min-height:44px;min-width:44px;height:44px}
 }
 </style>
-<script src="/desk-size.js"></script>
 </head>
 <body>
-<nav class="sv-nav" aria-label="Main"><div class="sv-nav-in">
-  <a href="/home" class="sv-brand"><img src="/setupviz-logo.png" width="26" height="26" alt="">SetupViz</a>
-  <div class="sv-links">
-    <a class="l" href="/home#story" aria-label="How it works"><span class="nav-full">How it works</span></a>
-    <a class="l" href="/home#checks" aria-label="Checks we run"><span class="nav-full">Checks we run</span></a>
-    <a class="l" href="/builder" aria-label="Builder">Builder</a>
-  </div>
-  <a class="pill pill-light pill-sm nav-cta" href="/desk" aria-label="Find my setup"><span class="nav-full">Find my setup</span></a>
-</div></nav>
+<nav data-main-nav></nav>
 <div class="wrap">
   <header class="hdr">
+    <div class="prog">
+      <div class="bars" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="meta"><span>Desk</span><span>1 of 4</span></div>
+    </div>
     <a href="/home" class="btn btn-outline">Close</a>
   </header>
-
-  <div class="prog">
-    <div class="bars" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
-    <div class="meta"><span>Desk</span><span>1 of 4</span></div>
-  </div>
 
   <main>
     <div style="display:flex;flex-direction:column;gap:10px">
       <h1>How big is the desk?</h1>
-      <p class="lead">Measure the top, edge to edge. No tape? A rough guess is fine.</p>
+      <p class="lead" id="measureTip">Measure the top, side to side and front to back. An estimate works too.</p>
+      <p class="lead" id="trialNote" role="status" hidden>Try another size here. Your saved desk and gear will stay unchanged.</p>
     </div>
 
-    <div class="seg" role="group" aria-label="Which desk">
-      <button type="button" data-which="mine" aria-pressed="true">The desk I have</button>
-      <button type="button" data-which="buy" aria-pressed="false">One I'm thinking of buying</button>
+    <div class="desk-choice">
+      <div class="seg" role="group" aria-label="Which desk">
+        <button type="button" data-which="mine" aria-pressed="true">The desk I have</button>
+        <button type="button" data-which="buy" aria-pressed="false">One I'm thinking of buying</button>
+      </div>
     </div>
 
     <div class="cols">
@@ -87,14 +103,17 @@
           <div style="position:absolute;left:9%;bottom:10%;width:5%;height:1px;background:#8F8F8F"></div>
           <span class="lbl" id="dLabel" style="left:11%;top:57%;transform:translate(-50%,-50%) rotate(-90deg)">depth 27.6 in</span>
         </div>
-        <p class="lead" style="font-size:13px;line-height:20px">Depth is front edge to back edge. Ignore the legs and anything bolted to the back.</p>
       </div>
-      <div style="flex:1 1 240px;display:flex;flex-direction:column;gap:12px">
-        <div class="seg" id="units"><button type="button" data-unit="in" aria-pressed="true">in</button><button type="button" data-unit="cm" aria-pressed="false">cm</button></div>
-        <p class="fallback" id="deskFallback" hidden>We're showing a 55 × 28 in desk. Enter yours for a real fit check.</p>
-        <div class="field"><label for="w">Width</label><input type="text" inputmode="decimal" id="w" disabled autocomplete="off" aria-invalid="false"><span class="field-error" id="wErr" aria-live="polite"></span></div>
-        <div class="field"><label for="d">Depth</label><input type="text" inputmode="decimal" id="d" disabled autocomplete="off" aria-invalid="false"><span class="field-error" id="dErr" aria-live="polite"></span></div>
-        <div class="field">Common sizes<div class="chips" id="presets"></div></div>
+      <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:12px">
+        <p class="fallback" id="deskFallback" hidden></p>
+        <div class="measurements">
+          <div class="field"><label for="w">Width</label><input type="text" inputmode="decimal" enterkeyhint="next" id="w" disabled autocomplete="off" aria-invalid="false"></div>
+          <div class="field"><label for="d">Depth</label><input type="text" inputmode="decimal" enterkeyhint="done" id="d" disabled autocomplete="off" aria-invalid="false"></div>
+          <div class="field">Units<div class="seg" id="units" role="group" aria-label="Measurement units"><button type="button" data-unit="in" aria-pressed="true" aria-label="in, inches">in</button><button type="button" data-unit="cm" aria-pressed="false" aria-label="cm, centimeters">cm</button></div></div>
+        </div>
+        <p class="field-error" id="wErr" aria-live="polite"></p>
+        <p class="field-error" id="dErr" aria-live="polite"></p>
+        <div class="field">Common sizes<div class="chips" id="presets"><a id="sizeGuide" href="/fit">Browse fit guides</a></div></div>
       </div>
     </div>
   </main>
@@ -106,9 +125,9 @@
       <a href="/builder" class="btn btn-primary" data-next>See my desk</a>
     </div>
     <div style="flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding-top:8px"><a href="/setups" class="sv-legal-link">Setups gallery</a><a href="/fit" class="sv-legal-link">Will it fit?</a><a href="/privacy" class="sv-legal-link">Privacy</a><a href="/terms" class="sv-legal-link">Terms</a><a href="/disclosure" class="sv-legal-link">Affiliate disclosure</a></div>
+    <p class="sv-disclosure">As an Amazon Associate I earn from qualifying purchases.</p>
   </footer>
 </div>
 <script data-page-script></script>
-<p class="sv-disclosure">As an Amazon Associate I earn from qualifying purchases.</p>
 </body>
 </html>

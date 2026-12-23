@@ -13,18 +13,24 @@ export function buildWorker() {
   });
 }
 
-export async function serveWorker(port) {
+export async function serveWorker(port, env) {
   const worker = (await import(pathToFileURL(join(root, 'dist', 'worker.js')).href)).default;
   const server = createServer(async (req, res) => {
     try {
-      const url = new URL(req.url, `http://127.0.0.1:${port}`);
+      const hostname = req.headers.host === 'localhost:' + port ? 'localhost' : '127.0.0.1';
+      const url = new URL(req.url, `http://${hostname}:${port}`);
       const headers = new Headers();
       for (const [key, value] of Object.entries(req.headers)) {
         if (value == null) continue;
         if (Array.isArray(value)) value.forEach((item) => headers.append(key, item));
         else headers.set(key, value);
       }
-      const response = await worker.fetch(new Request(url, { method: req.method, headers }));
+      const init = { method: req.method, headers };
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        init.body = req;
+        init.duplex = 'half';
+      }
+      const response = await worker.fetch(new Request(url, init), env);
       const body = Buffer.from(await response.arrayBuffer());
       const out = {};
       response.headers.forEach((value, key) => { out[key] = value; });
@@ -35,6 +41,9 @@ export async function serveWorker(port) {
       res.end(String(err && err.stack || err));
     }
   });
-  await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', resolve);
+  });
   return server;
 }

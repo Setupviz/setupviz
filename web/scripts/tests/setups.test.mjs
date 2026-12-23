@@ -5,32 +5,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { inflateSync } from 'node:zlib';
-import { DatabaseSync } from 'node:sqlite';
+import { localDatabase } from '../local-db.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runSite } from '../bundle.mjs';
+import { deskField } from '../../src/desk.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'dist', 'worker-setups-test.js');
 let worker, SV;
 
-function d1() {
-  const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(join(root, 'schema.sql'), 'utf8'));
-  return {
-    prepare(sql) {
-      let args = [];
-      const stmt = { bind(...a) { args = a; return stmt; },
-        async run() { db.prepare(sql).run(...args); return { success: true }; },
-        async first() { return db.prepare(sql).get(...args) || null; },
-        async all() { return { results: db.prepare(sql).all(...args) }; } };
-      return stmt;
-    },
-  };
-}
 function env(extra = {}) {
   const points = [];
-  return { DB: d1(), CLICKS: { writeDataPoint: (p) => points.push(p) }, points, ...extra };
+  return { DB: localDatabase(), CLICKS: { writeDataPoint: (p) => points.push(p) }, points, ...extra };
 }
 const call = (e, path, init = {}) => worker.fetch(new Request('https://setupviz.com' + path, init), e);
 const post = (e, path, body, headers = {}) => call(e, path, { method: 'POST', body: body == null ? undefined : JSON.stringify(body), headers: { origin: 'https://setupviz.com', ...headers } });
@@ -86,6 +73,26 @@ test('gallery: publish, list, vote; unpublished setups cannot be voted on', asyn
   assert.equal(filtered.headers.get('x-robots-tag'), 'noindex, follow');
   assert.match(await filtered.text(), new RegExp('/s/' + id));
   for (const n of ['publish', 'vote']) assert.ok(e.points.some((p) => p.blobs[1] === n), n);
+});
+
+test('gallery filters use the same 47 and 59 inch boundaries as the labels', async () => {
+  const e = env(), setupIds = [];
+  for (const [inches, group] of [[46.9, 'small'], [47, 'medium'], [58.9, 'medium'], [59, 'large']]) {
+    const desk = { w: inches * 25.4, d: 600 };
+    const pick = SV.recommend({}, desk);
+    const s = SV.encode({ desk, pick, pos: SV.layout(desk, pick) }, {});
+    const { id } = await (await post(e, '/api/setups', { s })).json();
+    assert.equal((await post(e, '/api/setups/' + id + '/publish')).status, 200);
+    setupIds.push({ id, inches, group });
+  }
+  for (const filter of ['small', 'medium', 'large']) {
+    const html = await (await call(e, '/setups?desk=' + filter)).text();
+    for (const { id, inches, group } of setupIds) {
+      assert.equal(html.includes('href="/s/' + id + '"'), filter === group, inches + ' under ' + filter);
+    }
+  }
+  const empty = await (await call(e, '/setups?desk=small&sort=new&page=2')).text();
+  assert.match(empty, /href="\/setups\?sort=new">Show all desks/);
 });
 
 test('gallery without a database still renders', async () => {
@@ -156,6 +163,19 @@ test('fit pages exist, answer the question, and are in the sitemap', async () =>
   assert.match(go.headers.get('location'), /tag=setupvizgear-20/);
   const map = await (await call(e, '/sitemap.xml')).text();
   for (const p of ['/fit', '/fit/47x24-desk', '/fit/mon27-on-55x28-desk', '/setups']) assert.ok(map.includes('https://setupviz.com' + p + '</loc>'), p);
+});
+
+test('the 48 × 24 guide uses the same exact dimensions and clearance as the builder', async () => {
+  const e = env();
+  const page = await (await call(e, '/fit/s3225qs-on-48x24-desk')).text();
+  const token = page.match(/href="\/builder\?s=([^"]+)"/)[1];
+  const { setup } = SV.decode(token);
+  assert.equal(setup.desk.w, deskField('48', 'in', 'w').mm);
+  assert.equal(setup.desk.d, deskField('24', 'in', 'd').mm);
+  assert.equal(setup.pick.monitor, 's3225qs');
+  const hub = await (await call(e, '/fit/48x24-desk')).text();
+  const row = hub.split('</tr>').find(r => r.includes('href="/fit/s3225qs-on-48x24-desk"'));
+  assert.match(row, /data-filter="fits"/);
 });
 
 // D1 can fail (an outage, the free plan's daily limits): each route answers as it would without a
@@ -242,8 +262,10 @@ test('fit pages never promise a piece the checked setup left out', async () => {
   assert.doesNotMatch(html, /fits on a 40 × 20 in desk with a keyboard, mouse pad and mouse/);
   assert.match(html, /class="verdict"><span class="lvl" style="background:#F5C542"[^>]*><\/span>Yes, without a mouse pad\./);
   const hub = await (await call(e, '/fit/40x20-desk')).text();
-  const row = hub.match(/<tr><td><span class="lvl"[^>]*><\/span><a href="\/fit\/msig27c4x-on-40x20-desk">[^<]*<\/a><\/td><td>([^<]*)<\/td>/);
-  assert.equal(row[1], 'Tight', 'the hub counts it as tight, not as a fit');
+  const row = hub.split('</tr>').find(r => r.includes('href="/fit/msig27c4x-on-40x20-desk"'));
+  assert.match(row, /data-filter="partial"/, 'incomplete setups are separate from full setups');
+  assert.match(row, /class="lvl" style="background:#F5C542"[^>]*><\/span>No pad<\/td>/, 'keep the caution level and name the missing piece');
+  assert.doesNotMatch(html, /aria-label="[^"]*with a keyboard, mouse pad and mouse/);
 });
 
 test('/setups/ redirects to /setups like every other trailing-slash URL', async () => {

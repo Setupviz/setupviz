@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runSite } from '../bundle.mjs';
+import { fixLayout } from '../../src/fix-swap.js';
 
 const { SV } = runSite();
 const one = (mm) => (mm / 25.4).toFixed(1) + ' in';
@@ -34,9 +35,21 @@ test('swap from an off-desk keyboard applies the evaluated position', () => {
   pos.keyboard = { x: 1100, y: 500 };
   const swap = assertSwapHolds(desk, pick, pos);
   assert.ok(swap, 'a swap should be offered');
+  assert.equal(swap.tight, 0, 'leave clearance when the desk has room for it');
   const item = SV.get(swap.cat, swap.id);
   const p = swap.pos[swap.cat];
   assert.ok(p.x >= 0 && p.y >= 0 && p.x + item.w <= desk.w && p.y + item.d <= desk.d, 'swapped piece sits on the desk');
+});
+
+test('do not suggest a new mouse if moving it works just as well', () => {
+  const desk = { w: 1200, d: 600 };
+  const pick = { monitor: 'mon27', keyboard: 'tkl', mouse: 'gpx2', pad: 'g840' };
+  const pos = SV.layout(desk, pick);
+  pos.mouse = { ...pos.keyboard };
+  const { bad, tight } = counts({ desk, pick, pos });
+  const rearrangement = fixLayout(desk, pick, bad, tight, one);
+  assert.ok(rearrangement && !rearrangement.bad && rearrangement.tight > 0);
+  assert.equal(SV.fixSwap(desk, pick, pos, one, rearrangement), null);
 });
 
 test('every offered swap holds across desks and positions', () => {

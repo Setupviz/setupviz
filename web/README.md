@@ -1,5 +1,13 @@
 # SetupViz web
-SetupViz website — plan your desk setup in 3D before you buy.
+SetupViz draws your desk and gear to scale so you can check the fit before buying.
+
+## Local preview
+
+Run `npm run preview` from this directory with Node.js 22.13 or newer, then open
+[SetupViz on your computer](http://127.0.0.1:8787/home). Set `PORT` to use another port.
+The preview builds the Worker and uses an empty in-memory gallery. Publishing, voting
+and creating short links stay local. Restart the preview to rebuild the site and
+clear the gallery. Your browser keeps its own saved desk across restarts.
 
 ## Worker
 

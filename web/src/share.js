@@ -1,5 +1,6 @@
 import { plain, finiteNum, deskAxisOk } from './desk.js';
 import { cats, get } from './products.js';
+import { validAnswer } from './answers.js';
 
 // share links carry the whole setup, so they work without a server.
 // The link is untrusted. decode returns null (pages then show the default desk and say so)
@@ -14,9 +15,9 @@ var short = { monitor: 'm', keyboard: 'k', pad: 'p', mouse: 'o' };
 var shortCat = { m: 'monitor', k: 'keyboard', p: 'pad', o: 'mouse' };
 var SHARE_MAX = 4096;
 var POS_RIGHT = 1000;
-var gripOk = { '': 1, palm: 1, claw: 1, fingertip: 1, unsure: 1 };
-var handOk = { '': 1, small: 1, medium: 1, large: 1, unsure: 1 };
-var useOk = { '': 1, gaming: 1, work: 1, both: 1 };
+export function validPosition(desk, item, x, y){
+  return finiteNum(x) && finiteNum(y) && x >= -item.w && x <= desk.w + POS_RIGHT && y >= -item.d && y <= desk.d + item.d;
+}
 function hasOwn(obj, key){ return Object.prototype.hasOwnProperty.call(obj, key); }
 export function encode(setup, a){
   var o = { v: 1, d: [setup.desk.w, setup.desk.d], p: {}, x: {}, a: [a.grip || '', a.hand || '', a.use || ''] };
@@ -40,7 +41,7 @@ export function decode(str){
     if (!deskAxisOk('w', o.d[0]) || !deskAxisOk('d', o.d[1])) return null;
     if (!plain(o.p) || !plain(o.x)) return null;
     if (!Array.isArray(o.a) || o.a.length !== 3) return null;
-    if (!hasOwn(gripOk, o.a[0]) || !hasOwn(handOk, o.a[1]) || !hasOwn(useOk, o.a[2])) return null;
+    if (!validAnswer('grip', o.a[0]) || !validAnswer('hand', o.a[1]) || !validAnswer('use', o.a[2])) return null;
     var pKeys = Object.keys(o.p), xKeys = Object.keys(o.x), seen = {};
     if (pKeys.length !== xKeys.length) return null;
     var setup = { desk: { w: o.d[0], d: o.d[1] }, pick: {}, pos: {} };
@@ -54,8 +55,7 @@ export function decode(str){
       var item = get(shortCat[key], id);
       if (!item) return null;
       var xy = o.x[key];
-      if (!Array.isArray(xy) || xy.length !== 2 || !finiteNum(xy[0]) || !finiteNum(xy[1])) return null;
-      if (xy[0] < -item.w || xy[0] > o.d[0] + POS_RIGHT || xy[1] < -item.d || xy[1] > o.d[1] + item.d) return null;
+      if (!Array.isArray(xy) || xy.length !== 2 || !validPosition(setup.desk, item, xy[0], xy[1])) return null;
       setup.pick[shortCat[key]] = item.id;
       setup.pos[shortCat[key]] = { x: xy[0], y: xy[1] };
     }

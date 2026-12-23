@@ -14,7 +14,8 @@ const EVENTS = ['setup_changed', 'share_link', 'save_image', 'try_click'];
 const DEMO_EVENTS = ['demo_open', 'demo_return_edit'];
 const ID_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
 const PAGE_SIZE = 24;
-const DESK_SIZES = { small: [0, 1200], medium: [1200, 1500], large: [1500, 100000] };
+// Match the 47 and 59 inch boundaries shown on the gallery controls.
+const DESK_SIZES = { small: [0, 47 * 25.4], medium: [47 * 25.4, 59 * 25.4], large: [59 * 25.4, 100000] };
 
 // Every database call goes through query(). D1 can fail (an outage, the free plan's daily
 // limits); a failure comes back as DB_DOWN instead of an exception, and the route answers
@@ -145,7 +146,8 @@ function card(row) {
 <a class="setup-pic" href="/s/${row.id}">${SVW.SVImage.svg(setup, 'Setup on a ' + desk + ': ' + names.map((n) => n.name).join(', '))}</a>
 <p class="setup-desk"><a href="/s/${row.id}">${escHtml(desk)}</a> · ${escHtml(sum.text)}</p>
 <ul class="setup-gear">${names.map((n) => `<li>${escHtml(n.name)}</li>`).join('')}</ul>
-<p class="setup-acts"><button type="button" class="vote" data-id="${row.id}" aria-label="Upvote this setup, ${row.votes} votes">▲ <span>${row.votes}</span></button><a href="/builder?s=${read.code}&amp;mine=1">Try on my desk</a></p>
+<p class="setup-acts"><button type="button" class="vote" data-id="${row.id}" aria-pressed="false" aria-label="Upvote this setup, ${row.votes} votes">▲ <span>${row.votes}</span></button><a href="/builder?s=${read.code}&amp;mine=1">Try on my desk</a></p>
+<span class="vote-note" role="status"></span>
 </li>`;
 }
 
@@ -167,11 +169,15 @@ async function gallery(request, url, env) {
   const link = (s, d, p) => { const q = new URLSearchParams({ ...(s !== 'top' ? { sort: s } : {}), ...(d ? { desk: d } : {}), ...(p > 1 ? { page: p } : {}) }).toString(); return '/setups' + (q ? '?' + q.replaceAll('&', '&amp;') : ''); };
   const tab = (label, href, on) => `<a href="${href}"${on ? ' aria-current="page"' : ''}>${label}</a>`;
   const filters = `<nav class="setup-filters" aria-label="Sort and filter">
-<span>${tab('Top', link('top', size, 1), sort === 'top')} ${tab('New', link('new', size, 1), sort === 'new')}</span>
-<span>${tab('All desks', link(sort, '', 1), !size)} ${tab('Under 47 in', link(sort, 'small', 1), size === 'small')} ${tab('47 to 59 in', link(sort, 'medium', 1), size === 'medium')} ${tab('59 in and up', link(sort, 'large', 1), size === 'large')}</span>
+<span role="group" aria-label="Sort by">${tab('Top', link('top', size, 1), sort === 'top')} ${tab('New', link('new', size, 1), sort === 'new')}</span>
+<span role="group" aria-label="Desk width">${tab('All desks', link(sort, '', 1), !size)} ${tab('Under 47 in', link(sort, 'small', 1), size === 'small')} ${tab('47–58.9 in', link(sort, 'medium', 1), size === 'medium')} ${tab('59 in and up', link(sort, 'large', 1), size === 'large')}</span>
 </nav>`;
-  const list = rows.length ? `<ul class="setup-grid">${rows.map(card).join('\n')}</ul>`
-    : `<p>${down ? "We can't load the gallery right now. Try again in a minute." : env?.DB ? 'No setups here yet. Build yours and publish it from the builder.' : 'The gallery opens soon. Build your setup now and publish it when it does.'}</p>`;
+  let list;
+  if (rows.length) list = `<ul class="setup-grid">${rows.map(card).join('\n')}</ul>`;
+  else if (down) list = "<p>We can't load the gallery right now. Try again in a minute.</p>";
+  else if (!env?.DB) list = '<p>The gallery opens soon. Build your setup now and publish it when it does.</p>';
+  else if (size || page > 1) list = `<p>No setups here yet. <a href="${link(sort, '', 1)}">Show all desks</a>.</p>`;
+  else list = '<p>No setups here yet. Build yours and publish it from the builder.</p>';
   const pager = `<p class="setup-pager">${page > 1 ? `<a href="${link(sort, size, page - 1)}">Newer page</a>` : ''}${more ? `<a href="${link(sort, size, page + 1)}">Next page</a>` : ''}</p>`;
   const html = assetBody('/setups.html', url.hostname).replace('<!--SETUPS-->', filters + list + pager);
   const noindex = page > 1 || size || sort === 'new';

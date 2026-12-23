@@ -64,18 +64,45 @@ button{font-family:inherit}
 .sv-nav{--sv-content:1200px;position:sticky;top:0;z-index:20;background:var(--bg);box-shadow:inset 0 -1px var(--line)}
 .sv-nav-in{max-width:var(--sv-content);margin:0 auto;padding:12px 24px;box-sizing:border-box;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:16px}
 .sv-brand img{border-radius:6px;flex:none}
-.sv-brand{justify-self:start;display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:500;letter-spacing:-0.01em}
+.sv-brand{justify-self:start;display:inline-flex;min-height:32px;align-items:center;gap:8px;font-size:15px;font-weight:500;letter-spacing:-0.01em}
 .sv-links{justify-self:center;display:flex;align-items:center;gap:4px;font-size:14px}
+#sv-sections:not([popover]){display:contents}
+.sv-more{display:none;align-items:center;justify-content:center;height:32px;width:36px;cursor:pointer;background:none;border:none;border-radius:8px;color:var(--text)}
+.sv-more:hover,.sv-nav:has(:popover-open) .sv-more{background:var(--raise)}
+#sv-sections:popover-open{position:fixed;inset:calc(var(--sv-bar) + 4px) 10px auto auto;display:grid;width:192px;margin:0;padding:6px;border-radius:12px;background:var(--panel);border:1px solid var(--line-2);box-shadow:0 12px 32px #0008;max-height:calc(100dvh - var(--sv-bar) - 32px)}
+#sv-sections:popover-open a.l{display:flex;padding:0 12px;height:44px;color:var(--text)}
 .sv-links a.l{height:32px;min-height:24px;padding:0 12px;display:inline-flex;align-items:center;color:var(--muted);border-radius:8px}
-.sv-links a.l:hover{color:var(--text)}
+.sv-links a.l:hover,.sv-links a[aria-current]{color:var(--text);background:var(--panel-2)}
 .sv-nav-in>.nav-cta{justify-self:end}
 .page>nav:not(.sv-nav){top:var(--sv-bar)}
+@media (max-width:920px){
+  .sv-links a[href*="#"]{display:none}
+  .sv-links a.l{padding:0 8px}
+}
 @media (max-width:640px){
   body{--sv-bar:48px}
-  .sv-nav-in{grid-template-columns:1fr auto auto;align-items:center;padding:8px 12px;gap:8px}
+  .sv-nav-in{grid-template-columns:1fr auto auto;align-items:center;padding:8px 12px;gap:6px}
   .sv-brand,.sv-links a.l,.sv-nav-in>.nav-cta{height:32px;box-sizing:border-box}
-  .sv-links a[href*="#"]{display:none}
-
+  .sv-links{gap:0}
+}
+@media (max-width:510px){
+  .sv-links a[href="/setups"]{display:none}
+}
+@media (max-width:540px){
+  .sv-nav-in:has([popover]){grid-template-columns:1fr auto auto auto;gap:4px;padding-inline:8px}
+  .sv-nav-in:has([popover]) .sv-more{display:flex}
+}
+@media (max-width:445px){
+  .sv-links a[href="/fit"]{display:none}
+  .sv-links a.l{padding:0 6px}
+}
+@media (max-width:382px){
+  .sv-brand span{display:none}
+  .sv-nav-in{padding-inline:8px}
+}
+@media (max-width:350px){
+  .sv-nav-in:has([popover]){gap:2px}
+  .sv-nav-in>.nav-cta{padding-inline:8px}
 }
 
 /* pill buttons */
@@ -110,10 +137,10 @@ button{font-family:inherit}
 .piece::before{content:"";position:absolute;left:50%;top:50%;width:100%;height:100%;min-width:24px;min-height:24px;transform:translate(-50%,-50%);border-radius:inherit}
 .piece.sel,.piece:focus-visible{outline:1.5px solid #EDEDED;outline-offset:4px}
 @media (pointer:coarse){.piece::before{min-width:44px;min-height:44px}}
-/* One set of silhouettes for the homepage and the working builder. */
-.piece-keyboard,.b-kb{border-radius:3% / 8%;background-color:#454545;background-image:linear-gradient(90deg,#171717 1px,transparent 1px),linear-gradient(#171717 1px,transparent 1px);background-size:6.25% 20%;border:1px solid rgba(255,255,255,0.18);box-shadow:0 12px 30px rgba(0,0,0,0.5)}
+/* Keep the visual cues the same in the demo, editor and shared view. */
+.piece-keyboard,.b-kb,.p-keyboard{border-radius:3% / 8%;background:#25292d url(/keyboard-plan.svg) center / 100% 100% no-repeat;border:1px solid #848b90;box-shadow:0 10px 22px rgba(0,0,0,0.42)}
 .piece-pad,.b-pad{border-radius:3%;background:#272727;border:1px solid #787878}
-.piece-mouse,.b-mouse{border-radius:40% 40% 45% 45%;background:#EDEDED;box-shadow:0 12px 30px rgba(0,0,0,0.6)}
+.piece-mouse,.b-mouse,.p-mouse{border-radius:44% 44% 48% 48% / 34% 34% 48% 48%;background:#EDEDED url(/mouse-plan.svg) center / 100% 100% no-repeat;box-shadow:0 10px 22px rgba(0,0,0,0.5)}
 .piece-monitor.hang::after,.b-mon.hang::after,.p-monitor.hang::after{z-index:2}
 .hang::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(-45deg,transparent,transparent 3px,rgba(255,107,91,.75) 3px,rgba(255,107,91,.75) 5px);-webkit-mask-image:linear-gradient(#000,#000),linear-gradient(#000,#000),linear-gradient(#000,#000),linear-gradient(#000,#000);-webkit-mask-position:left,right,top,bottom;-webkit-mask-size:var(--ol,0) 100%,var(--or,0) 100%,100% var(--ot,0),100% var(--ob,0);-webkit-mask-repeat:no-repeat;mask-image:linear-gradient(#000,#000),linear-gradient(#000,#000),linear-gradient(#000,#000),linear-gradient(#000,#000);mask-position:left,right,top,bottom;mask-size:var(--ol,0) 100%,var(--or,0) 100%,100% var(--ot,0),100% var(--ob,0);mask-repeat:no-repeat}
 
@@ -125,6 +152,7 @@ a.sv-mail:hover{color:#FFFFFF;text-decoration-thickness:2px}
 a.sv-mail:focus{color:#FFFFFF;outline:2px solid #FFFFFF;outline-offset:3px}
 @media (pointer:coarse){
   body{--sv-bar:70px}
+  .sv-more{height:44px;width:44px}
   .sv-links a.l,.pill,.pill-sm,.pill-lg,.sv-brand,.brand{min-height:44px;min-width:44px}
   .sv-links a.l,.pill,.pill-sm,.pill-lg{height:44px}
   a.pill{animation:none;transform:none}
@@ -135,12 +163,15 @@ a.sv-mail:focus{color:#FFFFFF;outline:2px solid #FFFFFF;outline-offset:3px}
 
 body{font-variant-numeric:tabular-nums}
 :focus-visible{outline:2px solid var(--text);outline-offset:3px}
+main :where(a,button,input,select,summary,[id]){scroll-margin-top:calc(var(--sv-bar) + 12px)}
 
 main.legal{max-width:680px;margin:0 auto;padding:64px 24px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
 main.legal h1{margin:0;font-size:clamp(32px,4vw,48px);line-height:1.1;font-weight:400;letter-spacing:-0.03em}
 main.legal h2{margin:20px 0 0;font-size:18px;font-weight:500}
 main.legal p{margin:0;font-size:16px;line-height:26px}
 main.legal h1 + p{color:var(--muted);font-size:14px}
+main.legal :where(p,td,li) a:not(.pill,.sv-mail,.sv-legal-link){text-decoration:underline;text-decoration-color:var(--line-3);text-underline-offset:3px}
+main.legal :where(p,td,li) a:hover{text-decoration-color:currentColor}
 
 .monitor-plan{display:block;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .monitor-plan .stand-outline{fill:#52565a;stroke:#afb5b9;stroke-width:.85;vector-effect:non-scaling-stroke;stroke-linejoin:round}

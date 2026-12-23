@@ -2,6 +2,9 @@
 // Each page shows the sourced measurements in inches and centimetres and links
 // into the builder with that product already on the desk.
 import { esc } from '../src/html.js';
+import { productTerms } from '../src/search.js';
+import { FIT_DESKS } from './desk-sizes.mjs';
+import { browseTools } from './browse.mjs';
 
 const SITE = 'https://setupviz.com';
 export const inch = (mm) => (mm / 25.4).toFixed(1).replace(/\.0$/, '') + ' in';
@@ -55,32 +58,31 @@ export function head(title, description, path, extra = {}) {
 <link rel="icon" href="/favicon-rounded.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="/sv.css">
+${path === '/gear' || path === '/fit' || /^\/fit\/\d+x\d+-desk$/.test(path) ? '<link rel="stylesheet" href="/browse.css">' : ''}
 <style>
 main.gear table{border-collapse:collapse;width:100%;font-size:15px}
 main.gear th,main.gear td{text-align:left;padding:10px 0;border-bottom:1px solid #2A2A2A;vertical-align:top}
-main.gear th{font-weight:500;width:45%}
+main.gear th{font-weight:500}
+main.gear th[scope=row]{width:42%;padding-right:16px}
+main.gear :where(h1,th,td,li){overflow-wrap:anywhere}
 main.gear .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+main.gear .cta .pill{max-width:100%;height:auto;min-height:44px;box-sizing:border-box;white-space:normal;line-height:20px;text-align:center;padding-block:8px}
 main.gear ul{margin:0;padding-left:20px;line-height:28px}
 main.gear .paid{font-size:13px;color:#8F8F8F;margin:0}
+main.gear .sizes{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:0}
+.sizes a{display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;font-size:14px}
+.sizes a:hover{background:var(--raise)}
 </style>
 </head>
 <body>
 
-<nav class="sv-nav" aria-label="Main"><div class="sv-nav-in">
-  <a href="/home" class="sv-brand"><img src="/setupviz-logo.png" width="26" height="26" alt="">SetupViz</a>
-  <div class="sv-links">
-    <a class="l" href="/home#story" aria-label="How it works"><span class="nav-full">How it works</span></a>
-    <a class="l" href="/home#checks" aria-label="Checks we run"><span class="nav-full">Checks we run</span></a>
-    <a class="l" href="/builder" aria-label="Builder">Builder</a>
-  </div>
-  <a class="pill pill-light pill-sm nav-cta" href="/desk" aria-label="Find my setup"><span class="nav-full">Find my setup</span></a>
-</div></nav>
+<nav data-main-nav></nav>
 `;
 }
 
 export const foot = `
-<footer><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:16px 24px 0"><a href="/gear" class="sv-legal-link">All gear</a><a href="/fit" class="sv-legal-link">Will it fit?</a><a href="/setups" class="sv-legal-link">Setups gallery</a><a href="/privacy" class="sv-legal-link">Privacy</a><a href="/terms" class="sv-legal-link">Terms</a><a href="/disclosure" class="sv-legal-link">Affiliate disclosure</a></div></footer>
-<p class="sv-disclosure">As an Amazon Associate I earn from qualifying purchases.</p>
+<footer><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:16px 24px 0"><a href="/gear" class="sv-legal-link">All gear</a><a href="/fit" class="sv-legal-link">Will it fit?</a><a href="/setups" class="sv-legal-link">Setups gallery</a><a href="/privacy" class="sv-legal-link">Privacy</a><a href="/terms" class="sv-legal-link">Terms</a><a href="/disclosure" class="sv-legal-link">Affiliate disclosure</a></div>
+<p class="sv-disclosure">As an Amazon Associate I earn from qualifying purchases.</p></footer>
 </body>
 </html>
 `;
@@ -94,7 +96,7 @@ function rows(cat, item, SV) {
     r.push(['Depth with stand', both(item.d)]);
     if (item.base) r.push(['Stand footprint on the desk', both(item.base[0]) + ' wide × ' + both(item.base[1]) + ' deep']);
   } else {
-    r.push([cat === 'mouse' ? 'Width' : 'Width', both(item.dims?.w ?? item.w)]);
+    r.push(['Width', both(item.dims?.w ?? item.w)]);
     r.push([cat === 'mouse' ? 'Length' : 'Depth', both(item.dims?.d ?? item.d)]);
     if (item.dims?.h) r.push([cat === 'pad' ? 'Thickness' : 'Height', cat === 'pad' ? (item.dims.h + ' mm') : both(item.dims.h)]);
     if (item.g) r.push(['Weight', item.g + ' g']);
@@ -105,12 +107,29 @@ function rows(cat, item, SV) {
   return r;
 }
 
+function catalogRow(cat, item) {
+  const pair = (format) => format(item.w).split(' ')[0] + ' × ' + format(item.d);
+  return `<li data-filter="${cat}" data-search="${esc(productTerms(cat, item))}">
+    <a class="product-name" href="/gear/${esc(item.id)}">${esc(item.name)}</a>
+    <span class="product-size">${pair(inch)}<span>${pair(cm)}</span></span>
+    <a class="try-product" aria-label="Try on desk, ${esc(item.name)}" href="/builder?try=${cat}:${esc(item.id)}">Try on desk <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  </li>`;
+}
+
+function monitorGuides(item) {
+  return `<h2>Check this monitor on a common desk size</h2>
+  <ul class="sizes">${FIT_DESKS.map(d => `<li><a href="/fit/${esc(item.id)}-on-${d.slug}-desk">${esc(d.name)}</a></li>`).join('')}</ul>`;
+}
+
 export function gearPages(SV) {
   const pages = [];
   const index = [];
   for (const cat of SV.cats) {
     const items = SV.catalog[cat].filter(SV.forSale);
-    index.push(`<h2>${esc(plural[cat])}</h2>\n<ul>\n${items.map((i) => `<li><a href="/gear/${esc(i.id)}">${esc(i.name)}</a></li>`).join('\n')}\n</ul>`);
+    index.push(`<section class="catalog-group" data-results>
+  <div class="catalog-head"><h2>${esc(plural[cat])}</h2><span>Width × ${cat === 'mouse' ? 'length' : 'depth'}</span></div>
+  <ul>${items.map(item => catalogRow(cat, item)).join('\n')}</ul>
+</section>`);
     for (const item of items) {
       const path = '/gear/' + item.id;
       const label = cat === 'pad' ? (item.kind === 'mat' ? 'desk mat' : 'mouse pad') : SV.labels[cat].toLowerCase();
@@ -147,6 +166,7 @@ ${table}
   <h2>Will it fit on your desk?</h2>
   <p>Put the ${esc(item.name)} on a to-scale drawing of your desk, next to the rest of your gear. SetupViz shows whether each piece fits, is tight, or won't fit.</p>
   <div class="cta"><a class="pill pill-light" href="/builder?try=${cat}:${esc(item.id)}">Try it on my desk</a>${buy}</div>
+  ${cat === 'monitor' ? monitorGuides(item) : ''}
   <h2>Other ${esc(plural[cat].toLowerCase())}</h2>
   <ul>
 ${others}
@@ -157,11 +177,14 @@ ${others}
     }
   }
   const indexBody = head('Desk gear dimensions | SetupViz', 'Measurements for every monitor, keyboard, mouse pad and mouse in SetupViz, with links to check each one on your desk.', '/gear') + `
-<main class="legal gear">
+<main class="legal gear catalog">
   <h1>Desk gear dimensions</h1>
-  <p>Sourced measurements for every product in SetupViz. Open one to see its size, then try it on a scale drawing of your desk.</p>
+  <p>Compare measurements or try a product on your desk. Monitor depth includes the stand.</p>
+  ${browseTools('Search gear', 'category', [['', 'All categories'], ...SV.cats.map(c => [c, plural[c]])])}
 ${index.join('\n')}
+  <p>Shopping for a monitor? <a href="/fit">Compare by desk size</a>.</p>
 </main>
+<script data-page-script></script>
 ` + foot;
   pages.push({ name: 'gear.html', path: '/gear', body: indexBody });
   return pages;

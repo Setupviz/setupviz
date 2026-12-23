@@ -62,7 +62,7 @@ function isFontFile(url) {
   return url.includes('fonts.gstatic.com') || /\.woff2(\?|$)/i.test(url);
 }
 
-async function once(browser, origin, path, width, delay) {
+async function once(browser, origin, path, width, delay, slowScripts = false) {
   const context = await browser.newContext({
     viewport: { width, height: width >= 1000 ? 800 : 844 },
     deviceScaleFactor: 1,
@@ -77,6 +77,7 @@ async function once(browser, origin, path, width, delay) {
     // Delay the font file only. Delaying the Google CSS too keeps the @font-face
     // unregistered until optional's block period has already expired, so a late swap never shows up.
     if (delay && isFontFile(route.request().url())) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (slowScripts && route.request().resourceType() === 'script') await new Promise((resolve) => setTimeout(resolve, 600));
     await route.continue();
   });
   const response = await page.goto(origin + path, { waitUntil: 'load', timeout: 30000 });
@@ -116,12 +117,13 @@ function readLayout(selectors) {
   let chipSlack = null;
   const chips = document.querySelector('.chips');
   if (chips && chips.children.length > 1) {
-    const tops = [...chips.children].map((el) => Math.round(el.getBoundingClientRect().top));
-    const first = tops[0];
-    const rowEls = [...chips.children].filter((el, i) => tops[i] === first);
-    const gap = parseFloat(getComputedStyle(chips).columnGap) || 0;
-    const sum = rowEls.reduce((total, el) => total + el.getBoundingClientRect().width, 0) + gap * (rowEls.length - 1);
-    chipSlack = Math.round((chips.clientWidth - sum) * 10) / 10;
+    // A grid always fills its row. Check the tightest label in any cell.
+    chipSlack = Math.min(...[...chips.children].map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      if (range.getClientRects().length !== 1) return 0;
+      return Math.floor(el.clientWidth - range.getBoundingClientRect().width);
+    }));
   }
   return { boxes, pillRows: rows('.hero .pill-lg'), chipRows: rows('.chip'), pillSlack, chipSlack };
 }
@@ -212,6 +214,15 @@ try {
     if (!ok) pass = false;
     const beforeText = beforeMedian == null ? '' : ` before ${beforeMedian.toFixed(4)}`;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${key} after ${afterMedian.toFixed(4)}${beforeText}`);
+  }
+
+  // Filtered links should render their matches immediately, even on a cold
+  // connection where a separate search script would arrive after first paint.
+  for (const path of ['/gear?category=keyboard&q=920-010550', '/fit/48x24-desk?fit=partial']) {
+    const row = await once(browser, origin, path, 390, 0, true);
+    const ok = row.status === 200 && row.cls < LIMIT;
+    if (!ok) pass = false;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${path} @390 slow scripts CLS=${row.cls.toFixed(4)}`);
   }
 
   // This Chrome applies the metric fallback before first paint and paints the same

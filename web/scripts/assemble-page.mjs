@@ -8,6 +8,7 @@
 //                       served as /<page>-init.js, load in order after the first frame is
 //                       painted. Only the optional prices script can be skipped.
 // A page bundle reads shared modules from the bundles its page loads first (see bundle.mjs).
+import { createHash } from 'node:crypto';
 import { bundle } from './bundle.mjs';
 import { FIT_DESKS } from './desk-sizes.mjs';
 
@@ -127,12 +128,33 @@ export function deferUntilFirstFrame(html, page, initUrl) {
     var script = document.createElement('script');
     script.src = urls[index];
     script.onload = function () { load(index + 1); };
-    script.onerror = function () { if (urls[index] === '/prices.js') load(index + 1); else failedStartup(); };
+    script.onerror = function () { if (new URL(script.src).pathname === '/prices.js') load(index + 1); else failedStartup(); };
     document.body.appendChild(script);
   }
   requestAnimationFrame(function () { setTimeout(function () { load(0); }, 0); });
 })();
 </script>` + html.slice(at + MARKER.length);
+}
+
+// Old cached HTML may request the latest initializer against a different DOM.
+// Revalidate that page once, preserving the original query, fragment and state.
+function matchingPage(code, version) {
+  return `(function () {
+  var page = new URL(location.href);
+  var version = "${version}";
+  if (new URL(document.currentScript.src).searchParams.get('v') !== version &&
+      page.searchParams.get('_sv') !== version) {
+    page.searchParams.set('_sv', version);
+    history.replaceState(history.state, '', page.href);
+    location.reload();
+    return;
+  }
+  if (page.searchParams.get('_sv') === version) {
+    page.searchParams.delete('_sv');
+    history.replaceState(history.state, '', page.href);
+  }
+  ${code}
+})();`;
 }
 
 // The served HTML for a page, and any script file it needs served next to it.
@@ -148,7 +170,11 @@ export function assemblePage(page, html, sharedStyles) {
   if (config.deliver === 'inline') return { html: inlineScript(html, page, code), files: [] };
   if (config.deliver === 'after-first-frame') {
     const initName = page.replace('.html', '-init.js');
-    return { html: deferUntilFirstFrame(html, page, '/' + initName), files: [[initName, code]] };
+    const version = createHash('sha256').update(html).update(code).digest('hex').slice(0, 24);
+    return {
+      html: deferUntilFirstFrame(html, page, '/' + initName + '?v=' + version),
+      files: [[initName, matchingPage(code, version)]],
+    };
   }
   throw new Error(page + ': unknown delivery ' + config.deliver);
 }

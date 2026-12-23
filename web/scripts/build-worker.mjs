@@ -51,6 +51,7 @@ const mime = {
 };
 
 const sharedStyles = readFileSync(sources.get('sv.css'), 'utf8');
+const digest = body => createHash('sha256').update(body).digest('hex').slice(0, 24);
 
 // The shared code in src/, bundled. Keep /desk-size.js for cached desk pages.
 // The price widget loads separately. The site bundle also runs in the Worker and
@@ -68,6 +69,13 @@ const generated = new Map([
 const gearUrls = pagesBuilt.map((page) => '  <url><loc>https://setupviz.com' + page.path + '</loc></url>').join('\n');
 
 for (const name of generated.keys()) if (sources.has(name)) throw new Error(name + ' is both a file and generated');
+// Browsers may still have individual scripts or styles cached from the last
+// release. Reuse a URL only while that dependency's content is unchanged.
+const assetUrls = new Map();
+for (const name of ['data.js', 'prices.js', 'questions.css', 'browse.css']) {
+  const hash = digest(generated.get(name) || readFileSync(sources.get(name)));
+  assetUrls.set('/' + name, '/' + name + '?v=' + hash);
+}
 const served = new Map();
 function serve(name, body) {
   if (served.has(name)) throw new Error(name + ' is served twice');
@@ -77,7 +85,9 @@ for (const name of [...sources.keys(), ...generated.keys()]) {
   let body = generated.get(name) || readFileSync(sources.get(name));
   if (name === 'sitemap.xml') body = Buffer.from(body.toString().replace('</urlset>', gearUrls + '\n</urlset>'));
   if (name.endsWith('.html')) {
-    const page = assemblePage(name, body.toString(), sharedStyles);
+    const html = body.toString().replace(/(src|href)="(\/[^"]+)"/g, (match, attr, url) =>
+      assetUrls.has(url) ? `${attr}="${assetUrls.get(url)}"` : match);
+    const page = assemblePage(name, html, sharedStyles);
     body = Buffer.from(page.html);
     for (const [file, code] of page.files) serve(file, Buffer.from(code));
   }
@@ -88,7 +98,7 @@ const entries = [...served].map(([name, body]) => {
   const type = mime[extname(name)];
   if (!type) throw new Error('no content type for ' + name);
   const text = type.startsWith('text/') || type === 'application/javascript' || type === 'image/svg+xml';
-  const etag = createHash('sha256').update(body).digest('hex').slice(0, 24);
+  const etag = digest(body);
   return JSON.stringify('/' + name) + ': ' + JSON.stringify({
     type, text, etag, body: body.toString(text ? 'utf8' : 'base64'),
   });

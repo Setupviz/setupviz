@@ -10,7 +10,13 @@ await buildWorker();
 const events = [];
 const server = await serveWorker(4342, { CLICKS: { writeDataPoint: p => events.push(p.blobs) } });
 const origin = 'http://127.0.0.1:4342';
-const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
+// A native background tab can start loading before a request handler sees
+// it. Send non-local traffic to the test server, which never forwards it.
+server.on('connect', (_request, socket) => socket.destroy());
+const browser = await chromium.launch({
+  channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome',
+  proxy: { server: origin, bypass: '127.0.0.1' },
+});
 const url = async locator => new URL(await locator.getAttribute('href'), origin);
 
 async function checkPaid(link, asins, source, tag) {

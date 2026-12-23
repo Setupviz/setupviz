@@ -51,8 +51,8 @@ function secure(response) {
 // per-visitor data. Only catalog ASINs redirect, so this is not an open redirect.
 // DEFAULT_TAGS maps a placement to its Associates tracking ID; AMAZON_TAGS
 // (optional JSON) overrides it. Anything else uses PRICE_TAG.
-// CLICKS (optional Analytics Engine binding) records a request count and a
-// separate signal for a user-activated navigation on this site.
+// CLICKS (optional Analytics Engine binding) records requests, same-origin
+// navigations and the subset that explicitly report a user gesture.
 // One Associates tracking ID per part of the site, so Amazon reports show which part earns.
 const DEFAULT_TAGS = {
   'builder': 'setupvizbuilder-20', 'fix': 'setupvizbuilder-20', 'builder-list': 'setupvizbuilder-20',
@@ -93,11 +93,12 @@ function goRedirect(request, url, env) {
   const headers = request.headers;
   const speculative = ['purpose', 'sec-purpose', 'x-moz'].some(key => /prefetch|prerender/i.test(headers.get(key)));
   if (request.method === 'GET' && !speculative) {
-    // Some browsers omit these headers. Retain those requests, but never
-    // treat them as a user gesture. Nothing identifying is sent to analytics.
-    const activated = headers.get('sec-fetch-user') === '?1' && headers.get('sec-fetch-mode') === 'navigate' &&
-      headers.get('sec-fetch-site') === 'same-origin';
-    try { env?.CLICKS?.writeDataPoint({ blobs, doubles: [asins.length, Number(activated)], indexes: [from] }); } catch {}
+    // WebKit can send the navigation headers without Sec-Fetch-User. Keep
+    // the counts separate and discard the headers after this request.
+    const navigation = headers.get('sec-fetch-mode') === 'navigate' && headers.get('sec-fetch-site') === 'same-origin';
+    const activated = navigation && headers.get('sec-fetch-user') === '?1';
+    const doubles = [asins.length, Number(activated), Number(navigation)];
+    try { env?.CLICKS?.writeDataPoint({ blobs, doubles, indexes: [from] }); } catch {}
   }
   return new Response(null, { status: 302, headers: { ...SEC, location: target, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }

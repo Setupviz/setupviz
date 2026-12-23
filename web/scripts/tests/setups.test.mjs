@@ -152,6 +152,20 @@ test('demo counts accept only known audiences and preserve normal affiliate attr
   ]);
 });
 
+test('cached share pages can still build their cart using the latest site bundle', async () => {
+  const script = await (await call(env(), '/data.js?v=previous')).text();
+  const { showBuyAll } = runSite(script).SVModules['client.js'];
+  const link = {
+    setAttribute(k, v) { this[k] = v; },
+    removeAttribute(k) { delete this[k]; }
+  };
+  showBuyAll(link, [SV.get('keyboard', 'full'), SV.get('mouse', 'da3')], 'share-cart');
+  assert.equal(link.href, '/go/cart?a=B0BKW3LB2B,B0B6XTDJS1&from=share-cart');
+  showBuyAll(link, [{}], 'share-cart');
+  assert.equal(link.href, undefined);
+  assert.equal(link['aria-disabled'], 'true');
+});
+
 test('each featured layout clears all fit checks with four distinct, sourced products', () => {
   for (const { w, d, pick } of Object.values(examples)) {
     const desk = { w, d };
@@ -236,7 +250,8 @@ test('a user-activated referral is distinct from a raw request or a preload', as
   await call(e, url, { headers: { ...headers, 'sec-fetch-site': 'cross-site' } });
   const active = await call(e, url, { headers });
   assert.match(active.headers.get('location'), /tag=setupvizgear-20$/);
-  assert.deepEqual(e.points.map(p => p.doubles), [[1,0],[1,0],[1,1]]);
+  await call(e, url, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-origin' } });
+  assert.deepEqual(e.points.map(p => p.doubles), [[1,0,0],[1,0,0],[1,1,1],[1,0,1]]);
   assert.deepEqual(e.points[2].blobs, ['item', 'compare', 'B07CMS5Q6P']);
 });
 

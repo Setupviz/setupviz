@@ -11,16 +11,17 @@
 
 The shopping list emits `shop_home`, `shop_builder` or `shop_share` on open. The comparison tool emits `compare_open` and homepage example changes emit `example_*`. These are aggregate events in `setupviz_clicks`. A visitor can trigger each event multiple times.
 
-The following Analytics Engine query groups item and cart requests by the link's location. The redirect skips HEAD and explicit prefetch and prerender requests. The activated count uses same-origin browser navigations with a user activation header. Some browsers omit these headers and automated requests can imitate them. Earlier releases did not record this field.
+The following Analytics Engine query groups item and cart requests by the link's location. The redirect skips HEAD and explicit prefetch and prerender requests. The navigation count includes same-origin browser navigations. The activated count is a subset that also reports a user gesture. WebKit can omit the gesture header. Automated requests can imitate these headers. Earlier releases did not record these two fields.
 
 ```sql
 SELECT blob2 AS placement,
        SUM(_sample_interval) AS requests,
+       SUM(double3 * _sample_interval) AS navigations,
        SUM(double2 * _sample_interval) AS activated
 FROM setupviz_clicks
 WHERE blob1 IN ('item', 'cart') AND timestamp >= NOW() - INTERVAL '7' DAY
 GROUP BY placement
-ORDER BY activated DESC
+ORDER BY navigations DESC
 FORMAT JSON
 ```
 

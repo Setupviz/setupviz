@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Build your desk setup to scale | SetupViz</title>
-<meta name="description" content="See your gear on your desk from above. Every piece gets Fits, Tight or Won't fit, with the reason.">
+<meta name="description" content="Plan your desk from above and preview it in 3D. Check which pieces fit, what overlaps and how to make room before you buy.">
 <link rel="canonical" href="https://setupviz.com/builder">
 <meta property="og:title" content="Build your desk setup to scale | SetupViz">
-<meta property="og:description" content="See your gear on your desk from above. Every piece gets Fits, Tight or Won't fit, with the reason.">
+<meta property="og:description" content="Plan your desk from above and preview it in 3D. Check which pieces fit, what overlaps and how to make room before you buy.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://setupviz.com/builder">
 <meta property="og:site_name" content="SetupViz">
 <meta property="og:image" content="https://setupviz.com/og-launch-v1.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Build your desk setup to scale | SetupViz">
-<meta name="twitter:description" content="See your gear on your desk from above. Every piece gets Fits, Tight or Won't fit, with the reason.">
+<meta name="twitter:description" content="Plan your desk from above and preview it in 3D. Check which pieces fit, what overlaps and how to make room before you buy.">
 <meta name="twitter:image" content="https://setupviz.com/og-launch-v1.png">
 <link rel="icon" href="/favicon-rounded.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
@@ -243,7 +243,7 @@ button.buyall:disabled,button.linkbtn:disabled,a.buyall[aria-disabled="true"]{op
   </div></nav>
 
   <main>
-    <section class="deskwrap" id="drawing" aria-label="Desk, seen from above">
+    <section class="deskwrap" id="drawing" aria-label="Desk layout">
       <p class="banner" id="planNote" hidden><span></span><a class="sv-mail" href="/builder">Back to my desk</a></p>
       <p class="shared-note" id="sharedBanner" hidden>Editing a copy of a shared setup.<span id="backMineWrap" hidden> · <a href="/builder" id="backMine">Back to mine</a></span></p>
       <p class="banner" id="deskFallback" hidden></p>
@@ -251,6 +251,7 @@ button.buyall:disabled,button.linkbtn:disabled,a.buyall[aria-disabled="true"]{op
         <div class="size"><label for="deskW">Width<span class="row"><input id="deskW" type="text" inputmode="decimal" autocomplete="off" aria-invalid="false"><span class="unit">in</span></span></label><span class="field-error" id="deskWErr" aria-live="polite"></span></div>
         <div class="size"><label for="deskD">Depth<span class="row"><input id="deskD" type="text" inputmode="decimal" autocomplete="off" aria-invalid="false"><span class="unit">in</span></span></label><span class="field-error" id="deskDErr" aria-live="polite"></span></div>
         <div class="seg" id="units" role="group" aria-label="Measurement units"><button type="button" data-unit="in" aria-label="in, inches">in</button><button type="button" data-unit="cm" aria-label="cm, centimeters">cm</button></div>
+        <div data-desk-view></div>
       </div>
       <div class="deskframe"><div id="desk" aria-busy="true"><div class="skel" id="skel" aria-hidden="true"><span class="skel-piece" style="left:28.07%;top:2.86%;width:43.86%;height:32.86%"></span><span class="skel-piece" style="left:17.86%;top:37.14%;width:64.29%;height:57.14%"></span><span class="skel-piece" style="left:27.14%;top:62.86%;width:25.71%;height:20%"></span><span class="skel-piece" style="left:64.29%;top:61.43%;width:4.57%;height:17.86%"></span></div></div></div>
       <div id="selection" hidden><i class="dot"></i><span></span></div>

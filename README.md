@@ -47,6 +47,7 @@ Imports run one way: data, then rules, then layout and picks, then browser code.
 | `usage.js`, `share.js` | Desk area used, and share-link encoding. |
 | `html.js`, `units.js`, `fit-words.js`, `product-text.js` | Escaping, lengths in the visitor's unit, the Fits/Tight/Won't fit colours and words, and product size lines. |
 | `draw.js`, `client.js`, `setup-image.js`, `prices.js`, `setup-source.js` | Desk drawings, step counts, link copying, setup pictures, Amazon prices and the choice of layout to display. |
+| `desk-model.js`, `desk-view.js`, `viewer/` | The layout snapshot, view switch and on-demand 3D renderer for examples, the builder and shared setups. |
 | `shopping.js` | The shopping list shared by the homepage, builder and shared layouts. Checks fit and selects item or cart links for the chosen products. |
 | `pages/browse.js`, `pages/gear.js` | Search, filter and sort controls and the shareable two-product comparison on `/gear`. |
 | `api.js` | The `SV` and `SVImage` objects the pages use. |
@@ -54,6 +55,8 @@ Imports run one way: data, then rules, then layout and picks, then browser code.
 | `pages/builder.js`, `home.js`, `share.js`, `desk.js`, `questions.js` | Each page's script. `questions.js` serves the grip, hand and use pages. |
 
 `scripts/bundle.mjs` turns an entry into one classic script without a third-party bundler. The Worker and the tests run the same site bundle. It accepts only plain named imports and `export function` / `export const`, and it fails the build on an import cycle. A page's script reads the modules `/data.js` (or `/desk-size.js`, `/prices.js`) already loaded instead of carrying a second copy.
+
+The build uses esbuild separately to package Three.js and `src/viewer/` into `/desk-3d.js`. The Worker serves this versioned module from the same origin. The browser only requests it when someone selects **3D view** or follows a 3D link.
 
 `scripts/assemble-page.mjs` turns a page into what the Worker serves: it inlines the shared styles, and either inlines the page's script (share, desk, the questions) or loads it after the first frame (home, builder). `pageScripts` there says which script each page runs and how.
 

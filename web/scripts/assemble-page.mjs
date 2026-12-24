@@ -162,8 +162,17 @@ function matchingPage(code, version) {
 })();`;
 }
 
+// Reserve the switch in the first paint, even with a slow or unavailable catalog.
+function viewSwitch(url) {
+  return `<div class="desk-view" role="group" aria-label="Desk view" data-viewer="${url}">
+    <button type="button" data-view="plan" aria-pressed="true" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 8h12M6 15h6m5-2v2"/></svg>Top view</button>
+    <button type="button" data-view="3d" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>3D view</button>
+  </div>`;
+}
+
 // The served HTML for a page, and any script file it needs served next to it.
-export function assemblePage(page, html, sharedStyles) {
+export function assemblePage(page, html, sharedStyles, viewerUrl) {
+  html = html.replace('<div data-desk-view></div>', () => viewSwitch(viewerUrl));
   html = html.replace('<nav data-main-nav></nav>', navigation(page));
   html = inlineSharedStyles(html, sharedStyles);
   const config = pageScripts[page];

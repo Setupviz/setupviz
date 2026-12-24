@@ -4,6 +4,13 @@ import { buildDesk, lightStudio } from './scene.js';
 import { clearMeshes } from './geometry.js';
 import { frameDesk, orbitControls } from './camera.js';
 import { finishes } from './textures.js';
+import studioStyles from './studio.css';
+
+// The module runs once, when the first 3D view is requested. Only the
+// switch and its loading message need styles on the initial page.
+const style = document.createElement('style');
+style.textContent = studioStyles;
+document.head.append(style);
 
 const icons = {
   expand: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',

@@ -75,6 +75,7 @@ const pagesBuilt = [...gearPages(catalog), ...sizePages(catalog), ...fitPages(ca
 const viewer = buildSync({
   entryPoints: [join(root, 'src/viewer/index.js')], bundle: true, write: false,
   platform: 'browser', target: 'es2020', format: 'esm', minify: true, legalComments: 'eof',
+  loader: { '.css': 'text' },
   footer: { js: '/* ' + readFileSync(join(root, 'node_modules/three/LICENSE'), 'utf8') + ' */' },
 }).outputFiles[0].contents;
 const viewerStyles = readFileSync(sources.get('viewer.css'), 'utf8');

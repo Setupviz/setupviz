@@ -1,0 +1,81 @@
+/* A warm studio with a separate input surface, so the viewer never steals
+   a scroll or a shortcut outside its own controls. */
+.desk-studio,.studio-modal{--paper:#f8f8ee;--ink:#191917}
+.desk-studio{position:relative;width:100%;height:clamp(360px,39vw,558px);height:clamp(360px,min(40vw,60svh),558px);border-radius:15px;overflow:hidden;background:var(--paper);color:var(--ink);isolation:isolate;container-type:inline-size}
+.mini-desk .desk-studio{height:clamp(330px,35vw,452px)}
+.left .desk-studio{height:clamp(342px,34vw,450px)}
+.desk-studio{scroll-margin-top:calc(var(--sv-bar) + 28px)}
+.deskwrap .desk-studio{scroll-margin-top:calc(var(--sv-bar) + 64px)}
+.desk-studio canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none}
+.desk-studio canvas:active{cursor:grabbing}
+.desk-studio :focus-visible{outline:2px solid #19629a;outline-offset:1px}
+.desk-studio canvas:focus-visible{outline-offset:-4px;border-radius:inherit}
+.desk-studio button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;padding:0;margin:0;border:none;border-radius:8px;background:transparent;color:inherit;cursor:pointer;font:500 13px/1 var(--font);-webkit-tap-highlight-color:transparent}
+.desk-studio button:hover:not(:disabled){background:rgba(0,0,0,.07)}
+.desk-studio button:disabled{opacity:.4;cursor:default}
+.studio-tools,.studio-finishes,.studio-zoom,.studio-hint,.studio-feedback{position:absolute;z-index:1;display:flex;align-items:center;gap:1px;color:#282827;border-radius:10px;font:500 13px/1.3 var(--font);user-select:none;background:rgba(255,255,255,.92);box-shadow:0 1px 4px #372a1714,0 0 0 1px #32290012}
+.studio-tools{right:14px;top:14px}
+.studio-finishes{left:14px;top:14px;gap:0;padding:0 3px}
+.studio-finishes span{min-width:45px;padding:0 8px 0 5px}
+.studio-finishes button{width:32px}
+.studio-finishes i{display:block;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.studio-finishes [aria-pressed=true] i{outline:1.5px solid #252422;outline-offset:2px}
+.studio-finishes [data-finish="ash"] i{background:repeating-linear-gradient(7deg,#e5bd99 0,#edc9a5 2px,#d8ad87 4px)}
+.studio-finishes [data-finish="walnut"] i{background:repeating-linear-gradient(11deg,#814e31 0,#925f3e 2px,#64371f 4px)}
+.studio-finishes [data-finish="white"] i{background:#f2f1ee}
+.studio-finishes [data-finish="black"] i{background:#2d2d30}
+.studio-zoom{bottom:14px;right:14px}
+.studio-zoom button:first-child{margin-right:2px}
+.studio-zoom button:first-child:after{content:"";position:absolute;height:16px;width:1px;background:#18181524;transform:translateX(19px)}
+.studio-hint{bottom:14px;left:14px;min-height:36px;padding:0 11px;gap:7px;pointer-events:none}
+.studio-hint .studio-warning{border-right:1px solid #0003;padding-right:10px;margin-right:2px;color:#9b2c23}
+.studio-hint[data-risk="1"] .studio-warning{color:#7f4c0e}
+.studio-feedback{bottom:60px;left:50%;transform:translateX(-50%);padding:8px 14px;pointer-events:none;text-align:center}
+.studio-feedback:empty{display:none}
+.studio-modal{background:var(--paper);width:calc(100vw - 48px);height:calc(100dvh - 48px);max-width:none;max-height:none;border:0;border-radius:18px;padding:0;color:var(--ink)}
+.studio-modal::backdrop{background:#0b0c0ede}
+html:has(.studio-modal[open]){overflow:hidden}
+.studio-modal[open] .desk-studio{height:100%;border-radius:inherit}
+.studio-hold{width:100%;background:var(--panel-2);border-radius:15px}
+@media (pointer:coarse){
+  .desk-studio button{width:44px;height:44px}
+  .studio-finishes button{width:40px}
+  .studio-zoom button:first-child:after{transform:translateX(23px)}
+  .studio-hint{min-height:44px}
+}
+@media(max-width:620px) or (max-height:520px){
+  .studio-modal{width:100%;height:100dvh;border-radius:0}
+}
+@media(max-height:500px){
+  .deskframe .desk-studio,.mini-desk .desk-studio,.left .desk-studio{height:max(215px,66svh)}
+}
+/* On short touch screens the inline canvas can fill the scrollable area.
+   Allow swiping up the page there. Expand to orbit freely in every direction. */
+@media(pointer:coarse) and (max-height:620px){
+  .desk-studio canvas{touch-action:pan-y}
+  .studio-modal canvas{touch-action:none}
+}
+@container (max-width:490px){
+  .studio-finishes span,.studio-hint[data-risk]:not([data-risk="0"]) svg{display:none}
+  .studio-hint[data-risk]:not([data-risk="0"]) .studio-gesture{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .studio-hint .studio-warning{padding:0;margin:0;border:0}
+  .studio-finishes{left:10px;top:10px;padding:0 2px}
+  .studio-tools{right:10px;top:10px}
+  .studio-zoom{right:10px;bottom:10px}
+  .studio-hint{left:10px;bottom:10px;font-size:12px;padding:0 9px}
+}
+@container (max-width:316px){
+  .studio-hint svg{display:none}
+  .studio-finishes button{width:34px}
+  .studio-zoom button{width:36px}
+  .studio-zoom button:first-child:after{transform:translateX(19px)}
+}
+@container (max-width:265px){
+  .studio-tools{right:6px;top:6px}
+  .studio-tools button{width:36px}
+  .studio-finishes{top:6px;left:6px}
+  .studio-finishes button{width:30px}
+  .studio-hint{left:6px;bottom:6px;padding-inline:6px}
+  .studio-zoom{right:6px;bottom:6px}
+}
+.studio-hint .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

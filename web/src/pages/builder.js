@@ -7,6 +7,7 @@ import { FIT_COLORS, FIT_WORDS } from '../fit-words.js';
 import { sizeLine } from '../product-text.js';
 import { placePiece } from '../draw.js';
 import { shoppingList } from '../shopping.js';
+import { deskView } from '../desk-view.js';
 import { linkSetup, savedSetup, setupSig, dropMissing, validLayout } from '../setup-source.js';
 import { download } from '../setup-image.js';
 import { priceLabel, updatePrices } from '../prices.js';
@@ -243,7 +244,11 @@ try {
   function withUnits(text){ return esc(String(text).replace(/\{(\d+(?:\.\d+)?)\}/g, function(_, mm){ return one(+mm); })); }
   function dims(id, s){ return sizeLine(id, s, one, two); }
   function rect(id){ var p = draw.pos[id], s = spec(id); return { x: p.x, y: p.y, w: s.w, d: s.d }; }
-  function shareUrl(){ return new URL('/share?s=' + SV.encode({ desk: DESK, pick: state.pick, pos: state.pos }, A), location.href).href; }
+  var view = deskView(desk, function(){
+    render(true);
+    $('navShare').href = shareUrl();
+  });
+  function shareUrl(){ return new URL('/share?s=' + SV.encode(setupNow(), A) + view.fragment(), location.href).href; }
 
   // build pieces and tags once
   var pieceEl = {}, tagEl = {};
@@ -360,7 +365,8 @@ try {
       b.setAttribute('aria-label', (visible ? visible + ', ' : '') + s.name + ', ' + words[st[id].lvl].toLowerCase() + '. Drag or use arrow keys to move.');
     });
     if (has('monitor')) { SV.drawMonitor(pieceEl.monitor, spec('monitor')); SV.markPadContact(pieceEl.monitor, draw.pick, draw.pos); }
-    $('deskHint').textContent = has('monitor') && pieceEl.monitor.querySelector('.pad-contact')
+    view.update({ desk: DESK, pick: draw.pick, pos: draw.pos }, state.unit);
+    $('deskHint').textContent = view.fragment() ? 'Switch to Top view to move gear.' : has('monitor') && pieceEl.monitor.querySelector('.pad-contact')
       ? 'Stripes show where the stand overlaps the ' + (SV.isMat(spec('pad')) ? 'desk mat.' : 'mouse pad.')
       : coarse ? 'Tap a piece for details. Drag to move it.' : 'Drag a piece or use the arrow keys to move it.';
     if (has('pad')) { pieceEl.pad.classList.toggle('glass', spec('pad').kind === 'glass'); pieceEl.pad.firstChild.textContent = spec('pad').kind === 'mat' ? 'Desk mat' : 'Mouse pad'; }
@@ -373,7 +379,7 @@ try {
     var active = state.drag || state.previewCat || state.hover || state.sel;
     desk.classList.toggle('compact', compact);
     var selection = $('selection');
-    selection.hidden = !compact || !st[active];
+    selection.hidden = !!view.fragment() || !compact || !st[active];
     if (!selection.hidden) {
       selection.firstChild.style.background = colors[st[active].lvl];
       selection.lastChild.textContent = spec(active).name + ' · ' + st[active].msg;
@@ -559,9 +565,9 @@ try {
   $('shareBtn').onclick = function(){
     var b = $('shareBtn');
     SV.track('share_link', demo);
-    var long = shareUrl();
+    var long = shareUrl(), fragment = view.fragment();
     var url = Promise.race([shortLink(), new Promise(function(done){ setTimeout(done, 2500); })])
-      .then(function(res){ return res && res.url || long; });
+      .then(function(res){ return res && res.url ? res.url + fragment : long; });
     // The clipboard write has to start inside the click, so it takes the link as a promise.
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
       navigator.clipboard.write([new ClipboardItem({ 'text/plain': url.then(function(u){ return new Blob([u], { type: 'text/plain' }); }) })])
@@ -572,7 +578,7 @@ try {
         }, function(){ url.then(function(u){ SV.copySetupLink(b, u); }); });
     } else url.then(function(u){ SV.copySetupLink(b, u); });
   };
-  $('saveImg').onclick = function(){ SV.track('save_image', demo); download(setupNow(), state.unit, $('saveImg')); };
+  $('saveImg').onclick = function(){ SV.track('save_image', demo); if (!view.save()) download(setupNow(), state.unit, $('saveImg')); };
   $('publishBtn').onclick = function(){
     var b = $('publishBtn'), note = $('publishNote');
     var submitted = SV.encode(setupNow(), A);

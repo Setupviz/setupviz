@@ -13,6 +13,7 @@
 // Since then the content security policy is enforced instead of report-only.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { buildSync } from 'esbuild';
 import { dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gearPages } from './gear-pages.mjs';
@@ -69,7 +70,17 @@ const asins = Object.values(catalog.catalog).flat().filter(catalog.forSale).map(
 if (!asins.every(isAsin) || new Set(asins).size !== asins.length)
   throw new Error('Each active product must have a valid, distinct Amazon ASIN');
 const pagesBuilt = [...gearPages(catalog), ...sizePages(catalog), ...fitPages(catalog, site.SVImage), ...guidePages(catalog, site.SVImage), galleryPage()];
+// Keep the renderer and Three.js in one optional, same-origin ES module. It is
+// neither in /data.js nor executed by the Worker, even on a shared setup page.
+const viewer = buildSync({
+  entryPoints: [join(root, 'src/viewer/index.js')], bundle: true, write: false,
+  platform: 'browser', target: 'es2020', format: 'esm', minify: true, legalComments: 'eof',
+  loader: { '.css': 'text' },
+  footer: { js: '/* ' + readFileSync(join(root, 'node_modules/three/LICENSE'), 'utf8') + ' */' },
+}).outputFiles[0].contents;
+const viewerStyles = readFileSync(sources.get('viewer.css'), 'utf8');
 const generated = new Map([
+  ['desk-3d.js', Buffer.from(viewer)],
   ['data.js', Buffer.from(siteBundle)],
   ['desk-size.js', Buffer.from(bundle('entry-desk.js', { expose: true }))],
   ['prices.js', Buffer.from(bundle('entry-prices.js', { expose: true }))],
@@ -82,7 +93,7 @@ for (const name of generated.keys()) if (sources.has(name)) throw new Error(name
 // Browsers may still have individual scripts or styles cached from the last
 // release. Reuse a URL only while that dependency's content is unchanged.
 const assetUrls = new Map();
-for (const name of ['data.js', 'prices.js', 'referrals.js', 'questions.css', 'browse.css', 'product.css', 'sizing.css']) {
+for (const name of ['data.js', 'prices.js', 'desk-3d.js', 'referrals.js', 'questions.css', 'browse.css', 'product.css', 'sizing.css']) {
   const hash = digest(generated.get(name) || readFileSync(sources.get(name)));
   assetUrls.set('/' + name, '/' + name + '?v=' + hash);
 }
@@ -98,8 +109,9 @@ for (const name of [...sources.keys(), ...generated.keys()]) {
     const html = body.toString().replace(/(src|href)="(\/[^"]+)"/g, (match, attr, url) =>
       assetUrls.has(url) ? `${attr}="${assetUrls.get(url)}"` : match);
     const hasSizerLinks = html.includes('<nav data-size-links></nav>');
-    const styles = sharedStyles + (html.includes('data-shop') ? shoppingStyles : '') + (hasSizerLinks ? sizeLinkStyles : '');
-    const page = assemblePage(name, hasSizerLinks ? html.replace('<nav data-size-links></nav>', sizeLinks()) : html, styles);
+    const styles = sharedStyles + (html.includes('data-desk-view') ? viewerStyles : '') + (html.includes('data-shop') ? shoppingStyles : '') + (hasSizerLinks ? sizeLinkStyles : '');
+    const content = hasSizerLinks ? html.replace('<nav data-size-links></nav>', sizeLinks()) : html;
+    const page = assemblePage(name, content, styles, assetUrls.get('/desk-3d.js'));
     // Interactive pages register the listener with their existing script,
     // after first paint. Only static articles need a separate script.
     body = Buffer.from(html.includes('data-referral=') ? page.html.replace('</body>',

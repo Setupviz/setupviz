@@ -7,6 +7,7 @@ import { FIT_COLORS } from '../fit-words.js';
 import { sizeLine } from '../product-text.js';
 import { placePiece } from '../draw.js';
 import { shoppingList } from '../shopping.js';
+import { deskView } from '../desk-view.js';
 import { linkSetup, savedSetup, setupSig, dropMissing } from '../setup-source.js';
 import { summary, download } from '../setup-image.js';
 import { priceLabel, updatePrices } from '../prices.js';
@@ -77,11 +78,16 @@ if (!SV) {
 
   var shortId = location.search.match(/[?&]id=([a-z2-9]{8})(?:&|$)/);
   var url = shortId && hasLink && !deskFallback ? new URL('/s/' + shortId[1], location.href).href : new URL('/share?s=' + code, location.href).href;
-  document.getElementById('saveImg').onclick = function(){ SV.track('save_image'); download(S, unit, this); };
+  var view = deskView(deskEl, updateLinks);
+  view.update(S, unit);
+  document.getElementById('saveImg').onclick = function(){ SV.track('save_image'); if (!view.save()) download(S, unit, this); };
   document.getElementById('tryMine').addEventListener('click', function(){ SV.track('try_click'); });
-  document.getElementById('open').href = '/builder?s=' + code;
-  document.getElementById('tryMine').href = '/builder?s=' + code + '&mine=1';
+  function updateLinks(){
+    document.getElementById('open').href = '/builder?s=' + code + view.fragment();
+    document.getElementById('tryMine').href = '/builder?s=' + code + '&mine=1' + view.fragment();
+  }
+  updateLinks();
   document.getElementById('copy').onclick = function(){
-    SV.copySetupLink(this, url);
+    SV.copySetupLink(this, url + view.fragment());
   };
 }

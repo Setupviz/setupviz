@@ -5,6 +5,7 @@ import { lengths } from '../units.js';
 import { FIT_COLORS, FIT_WORDS } from '../fit-words.js';
 import { placePiece } from '../draw.js';
 import { shoppingList } from '../shopping.js';
+import { deskView } from '../desk-view.js';
 import { examples } from '../examples.js';
 
 var desk, pick, pos, initial, motionTimer, order = ['monitor', 'keyboard', 'pad', 'mouse'];
@@ -26,6 +27,16 @@ function interact(){
 story.addEventListener('focusin', interact);
 var units = lengths(function(){ return 'in'; }), one = units.one;
 var updateShopping = shoppingList('home');
+var hint = story.querySelector('.hint'), topHint = hint.textContent;
+var preview = deskView(board, function(active){
+  interact();
+  hint.textContent = active ? 'Switch to Top view to move gear.' : topHint;
+  setBuilderLink();
+});
+function setBuilderLink(code){
+  if (!code) code = SV.encode({ desk: desk, pick: pick, pos: pos }, {});
+  document.getElementById('demoTry').href = document.querySelector('.card.c-3').href = '/builder?s=' + code + preview.fragment();
+}
 function animateSwap(){
   board.classList.add('changing');
   clearTimeout(motionTimer);
@@ -84,7 +95,8 @@ function paint(){
   var code = SV.encode({ desk: desk, pick: pick, pos: pos }, {});
   reset.disabled = code === initial;
   if (!state.drag) updateShopping(pick, st, units.two);
-  document.getElementById('demoTry').href = document.querySelector('.card.c-3').href = '/builder?s=' + code;
+  preview.update({ desk: desk, pick: pick, pos: pos }, 'in');
+  setBuilderLink(code);
 }
 board.addEventListener('pointerdown', function(e){
   if (e.button !== 0 || state.drag) return;

@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Desk setup planner &amp; gear size calculators | SetupViz</title>
-<meta name="description" content="Plan your keyboard, mouse, pad and monitor on your desk, to scale. See what fits, what's tight and what won't before you buy.">
+<title>3D desk setup planner | SetupViz</title>
+<meta name="description" content="Preview your desk setup in 3D. Check whether a monitor, keyboard, mouse and pad fit together on your desk before you buy.">
 <link rel="canonical" href="https://setupviz.com/home">
-<meta property="og:title" content="SetupViz | Desk setup planner">
-<meta property="og:description" content="Plan your keyboard, mouse, pad and monitor on your desk, to scale. See what fits, what's tight and what won't before you buy.">
+<meta property="og:title" content="SetupViz | 3D desk setup planner">
+<meta property="og:description" content="Preview your desk setup in 3D. Check whether a monitor, keyboard, mouse and pad fit together on your desk before you buy.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://setupviz.com/home">
 <meta property="og:site_name" content="SetupViz">
 <meta property="og:image" content="https://setupviz.com/og-launch-v1.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="SetupViz | Desk setup planner">
-<meta name="twitter:description" content="Plan your keyboard, mouse, pad and monitor on your desk, to scale. See what fits, what's tight and what won't before you buy.">
+<meta name="twitter:title" content="SetupViz | 3D desk setup planner">
+<meta name="twitter:description" content="Preview your desk setup in 3D. Check whether a monitor, keyboard, mouse and pad fit together on your desk before you buy.">
 <meta name="twitter:image" content="https://setupviz.com/og-launch-v1.png">
 <link rel="icon" href="/favicon-rounded.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
@@ -66,8 +66,9 @@ section{scroll-margin-top:calc(var(--sv-bar) + 8px)}
   .hero .pill-lg{padding:0 12px}
   .hero .row{gap:8px}
 }
-@media(max-width:350px){
+@media(max-width:355px){
   .hero .pill-lg{padding:0 9px;font-size:14px}
+  .hero .pill-lg .arrow{display:none}
 }
 
 .example-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:0 16px 0 6px}
@@ -249,11 +250,11 @@ footer{border-top:1px solid var(--line)}
   <div class="wrap">
     <section class="hero">
       <h1>Will it fit on your desk?</h1>
-      <p class="g">Plan your desk to scale with real gear sizes from manufacturer specs.</p>
+      <p class="g">See how your gear fits together in 3D before you buy.</p>
       <p class="g source"><a href="/gear">Compare gear sizes</a></p>
       <div class="row">
         <a href="/desk" class="pill pill-light pill-lg">Enter my desk size <span class="arrow">→</span></a>
-        <a href="/builder" class="pill pill-dark pill-lg">Open builder</a>
+        <a href="/builder#3d" class="pill pill-dark pill-lg">Open 3D builder</a>
       </div>
       <nav data-size-links></nav>
     </section>
@@ -274,7 +275,7 @@ footer{border-top:1px solid var(--line)}
             <div class="mini">
               <div class="mini-desk">
                 <div class="demo-controls"><label for="demoKeyboard">Try a keyboard</label><select id="demoKeyboard" disabled><option value="k75">Compact · MX Mechanical Mini</option><option value="full">Full size · MX Keys S</option><option value="mx-keys-mini">Compact · MX Keys Mini</option><option value="tkl">TKL · PRO X TKL</option><option value="k380s">Compact · Pebble Keys 2</option></select><button type="button" id="resetDemo" disabled>Reset demo</button></div>
-                <div class="cap"><span id="demoWidth">Width 55.1 in</span><span id="demoDepth">Depth 27.6 in</span></div>
+                <div class="cap demo-dimensions"><div><span id="demoWidth">Width 55.1 in</span><span id="demoDepth">Depth 27.6 in</span></div><div data-desk-view></div></div>
                 <div class="board desk-dots" id="demoBoard" inert role="group" aria-label="Desk from above. Drag a piece, or use the arrow keys.">
                   <button type="button" class="piece b-mon st-1" data-cat="monitor" style="left:28.21%;top:2.86%;width:43.64%;height:28.57%" aria-label="Dell 27 Plus QHD (S2725DS), fits. Drag to move."><svg class="monitor-plan" aria-hidden="true" viewBox="0 0 611 200" preserveAspectRatio="none"><polygon class="stand-outline" points="193.9,20 417.1,20 427.02,25.4 429.5,34.4 429.5,185.6 427.02,194.6 417.1,200 193.9,200 183.98,194.6 181.5,185.6 181.5,34.4 183.98,25.4"/><path class="stand-post" d="M305.5 52.4 V140"/><path class="panel-housing" d="M0 140 Q305.5 140 611 140 l0 -7 Q470.47 81.19 305.5 81.19 Q140.53 81.19 0 133 Z"/><path class="panel-face" d="M0 140 Q305.5 140 611 140"/></svg></button>
                   <button type="button" class="piece b-pad st-3" data-cat="pad" style="left:58.57%;top:38.57%;width:32.14%;height:57.14%" aria-label="SteelSeries QcK Heavy Large, fits. Drag to move."></button>
